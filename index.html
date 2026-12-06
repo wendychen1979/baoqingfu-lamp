@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>包清府 線上點燈</title>
+<title>台灣包清府 線上點燈・弘道會</title>
 <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.js"></script>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
@@ -65,11 +65,16 @@ td:last-child{text-align:right;white-space:nowrap}
 .test{background:#fff4d6;color:#8a5d14;font-size:13px;text-align:center;padding:6px}
 .spin{display:inline-block;width:16px;height:16px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-3px;margin-right:6px}
 @keyframes s{to{transform:rotate(360deg)}}
+.notice{font-size:13px;color:var(--mute);background:#faf7f0;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:180px;overflow:auto;line-height:1.6;margin-top:8px}
+.cur{font-size:14px;background:#faf7f0;border-radius:8px;padding:10px;margin:6px 0 4px;line-height:1.7}
+.big.alt b{color:#8a5d14}
+.link2{display:block;width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--red);font:inherit;font-size:15px;cursor:pointer}
+input[type=date]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 </style>
 </head>
 <body>
 <div id="testbar"></div>
-<header><h1>包清府 線上點燈</h1><p id="yearTxt"></p></header>
+<header><h1 id="hTitle">台灣包清府</h1><p id="yearTxt"></p></header>
 <main id="app"></main>
 <div class="bar" id="bar" style="display:none"><div class="in"><div class="tot" id="tot"></div><button class="btn gh" id="back">上一步</button><button class="btn" id="next">下一步</button></div></div>
 
@@ -81,12 +86,20 @@ var CONFIG = {
   YEAR: '丁未年116',
   PRICE: 500,
   LAMPS: ['太歲燈', '光明燈', '財利燈'],
+  MEMBER_YEAR: '116年',
+  MEMBER_FEE: 1200,
   BANK: { 銀行: '臺灣企銀（050）', 分行: '台南分行（7107）', 帳號: '710-12-109630', 戶名: '台灣包清府閻羅天子弘道會' }
 };
 // 測試用網址參數：?mock=1 假資料（不寫 Ragic、不推播）；?nopush=1 寫入 Ragic 但不推播
 var QS = new URLSearchParams(location.search);
 if (QS.has('mock')) { CONFIG.GAS_URL = ''; CONFIG.LIFF_ID = ''; }
 if (QS.has('nopush')) { CONFIG.LIFF_ID = ''; }
+var PRIVACY = '台灣包清府閻羅天子弘道會（以下簡稱本會）依個人資料保護法第 8 條告知：<br>' +
+  '一、蒐集目的：會員管理、會務聯繫、收據及感謝狀寄送。<br>' +
+  '二、個人資料類別：姓名、性別、出生日期、身分證字號、電話、地址、電子郵件。<br>' +
+  '三、利用期間、地區、對象及方式：於會員資格存續期間及法令規定之保存期間內，在台灣地區由本會依上述目的使用；依法令規定得提供主管機關。<br>' +
+  '四、您可依個人資料保護法第 3 條向本會請求查詢、閱覽、製給複本、補充或更正、停止蒐集處理利用或刪除。<br>' +
+  '五、若不提供上述資料，本會將無法受理入會申請。';
 // 生辰換算（瀏覽器與 node 共用）。依賴 lunar-javascript 的 Solar / Lunar
 var ZODIAC = ['鼠','牛','虎','兔','龍','蛇','馬','羊','猴','雞','狗','豬'];
 var CN_NUM = ['','一','二','三','四','五','六','七','八','九','十','十一','十二'];
@@ -156,10 +169,20 @@ function birthInfo(b, Solar, Lunar) {
 <script>
 /* ========= 狀態 ========= */
 var S = {
-  step: 'start', mode: null, err: '', busy: false,
-  who: { name: '', phone: '', zip: '', area: '', addr: '', mail: 'No', email: '' },
+  step: 'home', flow: null, err: '', busy: false, notFound: false,
+  who: { name: '', phone: '', zip: '', area: '', addr: '', mail: 'No', email: '', gender: '', birth: '', idno: '', kind: '繳年費' },
+  upd: { on: false, phone: '', zip: '', area: '', addr: '' },
+  contact: null, member: null, consent: false,
   people: [], pay: '現場', last5: '', lineUserId: '', result: null
 };
+var FLOWS = {
+  lampOld:   ['home', 'lampStart', 'lookup', 'contact', 'people', 'pay', 'confirm'],
+  lampNew:   ['home', 'lampStart', 'info', 'people', 'pay', 'confirm'],
+  memRenew:  ['home', 'memStart', 'mlookup', 'contact', 'pay', 'confirm'],
+  memJoin:   ['home', 'memStart', 'mjoin', 'pay', 'confirm'],
+  memManual: ['home', 'memStart', 'mlookup', 'mmanual', 'pay', 'confirm']
+};
+function isMem() { return S.flow && S.flow.indexOf('mem') === 0; }
 var uid = 0;
 function newPerson(name) {
   return { id: ++uid, existing: false, sel: true, name: name || '',
@@ -168,10 +191,11 @@ function newPerson(name) {
 }
 function lampCount(p) { return CONFIG.LAMPS.reduce(function (s, k) { return s + (+p.lamps[k] || 0); }, 0); }
 function active() { return S.people.filter(function (p) { return p.sel && lampCount(p) > 0; }); }
-function total() { return active().reduce(function (s, p) { return s + lampCount(p) * CONFIG.PRICE; }, 0); }
+function total() { return isMem() ? CONFIG.MEMBER_FEE : active().reduce(function (s, p) { return s + lampCount(p) * CONFIG.PRICE; }, 0); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function money(n) { return 'NT$ ' + n.toLocaleString(); }
 function bi(p) { return birthInfo(p.b, Solar, Lunar); }
+function digits(s) { return String(s || '').replace(/\D/g, ''); }
 
 /* ========= 後端 ========= */
 function api(action, data) {
@@ -184,64 +208,193 @@ function api(action, data) {
 function mockApi(action, data) {
   return new Promise(function (res) {
     setTimeout(function () {
+      var ok = data && data.name === '王小明' && data.phone === '0912345678';
+      var contact = { phone: '0912***678', addr: '臺南市安南區安中路***' };
       if (action === 'lookup') {
-        if (data.name === '王小明' && data.phone === '0912345678')
-          res({ ok: true, believer: { id: 'BAO-00999', name: '王小明' }, people: [
+        if (ok) res({ ok: true, believer: { name: '王小明' }, contact: contact, people: [
             { key: 'BAO-00999-王小明', name: '王小明', zodiac: '龍' },
             { key: 'BAO-00999-王大華', name: '王大華', zodiac: '兔' },
             { key: 'BAO-00999-王小美', name: '王小美', zodiac: '豬' }] });
         else res({ ok: false, msg: '查無資料，請確認姓名與電話是否與上次點燈時相同。' });
-      } else res({ ok: true, lampNo: '202612-T01', total: data.total });
-    }, 700);
+      } else if (action === 'memberLookup') {
+        if (ok) res({ ok: true, member: { name: '王小明', status: '欠費', kind: '復會' }, contact: contact });
+        else res({ ok: false, notFound: true, msg: '查無會員資料。' });
+      } else res({ ok: true, lampNo: action === 'memberSubmit' ? 'M-T01' : 'T-00001', total: total() });
+    }, 600);
   });
 }
 
-/* ========= 畫面 ========= */
-var FLOW = { old: ['start', 'lookup', 'people', 'pay', 'confirm'], new: ['start', 'info', 'people', 'pay', 'confirm'] };
-function stepsBar() {
-  if (S.step === 'start' || S.step === 'done') return '';
-  var f = FLOW[S.mode], i = f.indexOf(S.step);
-  return '<div class="steps">' + f.slice(1).map(function (_, k) { return '<i class="' + (k < i ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+/* ========= 共用元件 ========= */
+function inp(label, path, opt) {
+  opt = opt || {};
+  var v = path.split('.').reduce(function (o, k) { return o[k]; }, S);
+  return '<label>' + label + '</label><input type="' + (opt.type || 'text') + '" value="' + esc(v) + '"' +
+    (opt.ph ? ' placeholder="' + opt.ph + '"' : '') + (opt.max ? ' maxlength="' + opt.max + '"' : '') +
+    (opt.num ? ' inputmode="numeric"' : '') +
+    ' oninput="setv(\'' + path + '\',this.value' + (opt.num ? ',1' : '') + ')">';
 }
+function setv(path, v, num) {
+  var ks = path.split('.'), o = S;
+  for (var i = 0; i < ks.length - 1; i++) o = o[ks[i]];
+  o[ks[ks.length - 1]] = num ? digits(v) : String(v).trim();
+}
+function addrFields(base, required) {
+  var st = required ? ' *' : '';
+  return '<div class="row"><div>' + inp('郵遞區號', base + '.zip', { num: 1, max: 6 }) + '</div><div>' +
+    inp('縣市及地區' + st, base + '.area', { ph: '臺南市安南區' }) + '</div></div>' + inp('街道地址' + st, base + '.addr', { ph: '路／街、巷弄、號、樓' });
+}
+function seg(path, opts) {
+  var v = path.split('.').reduce(function (o, k) { return o[k]; }, S);
+  return '<div class="seg">' + opts.map(function (o) {
+    return '<button class="' + (String(v) === String(o.v) ? 'on' : '') + '" onclick="setv(\'' + path + '\',\'' + o.v + '\');render()">' + o.t + '</button>';
+  }).join('') + '</div>';
+}
+function bankBox() {
+  return '<div class="bank">' + Object.keys(CONFIG.BANK).map(function (k) { return '<div><span>' + k + '</span><b>' + esc(CONFIG.BANK[k]) + '</b></div>'; }).join('') + '</div>';
+}
+
+/* ========= 畫面 ========= */
+function stepsBar() {
+  if (!S.flow || S.step === 'done') return '';
+  var f = FLOWS[S.flow], i = f.indexOf(S.step);
+  if (i < 2) return '';
+  return '<div class="steps">' + f.slice(2).map(function (_, k) { return '<i class="' + (k <= i - 2 ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+}
+var VIEWS;
 function render() {
-  var h = stepsBar();
-  h += ({ start: vStart, lookup: vLookup, info: vInfo, people: vPeople, pay: vPay, confirm: vConfirm, done: vDone })[S.step]();
+  var h = stepsBar() + VIEWS[S.step]();
   if (S.err) h += '<div class="err">' + esc(S.err) + '</div>';
+  if (S.step === 'mlookup' && S.notFound) h += '<button class="link2" onclick="toManual()">查不到資料？改用填寫方式申請（由宮內人工核對）</button>';
   document.getElementById('app').innerHTML = h;
+  document.getElementById('hTitle').textContent = isMem() || S.step === 'memStart' ? '台灣包清府 弘道會' : (S.step === 'home' ? '台灣包清府' : '包清府 線上點燈');
+  document.getElementById('yearTxt').textContent = isMem() || S.step === 'memStart' ? CONFIG.MEMBER_YEAR + '・會員入會／繳年費／復會'
+    : (S.step === 'home' ? '線上點燈・弘道會會員' : CONFIG.YEAR + '・太歲燈 光明燈 財利燈');
   bar();
 }
 function bar() {
   var b = document.getElementById('bar'), next = document.getElementById('next');
-  if (S.step === 'start' || S.step === 'done') { b.style.display = 'none'; return; }
+  if (['home', 'lampStart', 'memStart', 'done'].indexOf(S.step) >= 0) { b.style.display = 'none'; return; }
   b.style.display = '';
+  var showTot = isMem() ? ['pay', 'confirm'].indexOf(S.step) >= 0 : ['people', 'pay', 'confirm'].indexOf(S.step) >= 0;
   var n = active().reduce(function (s, p) { return s + lampCount(p); }, 0);
-  document.getElementById('tot').innerHTML = (S.step === 'lookup' || S.step === 'info') ? '' : n + ' 盞<b>' + money(total()) + '</b>';
+  document.getElementById('tot').innerHTML = !showTot ? '' : (isMem() ? '年費' : n + ' 盞') + '<b>' + money(total()) + '</b>';
   next.disabled = S.busy;
-  next.innerHTML = S.busy ? '<span class="spin"></span>處理中' : ({ lookup: '查詢', confirm: '確認送出' })[S.step] || '下一步';
+  next.innerHTML = S.busy ? '<span class="spin"></span>處理中' : ({ lookup: '查詢', mlookup: '查詢', confirm: '確認送出' })[S.step] || '下一步';
 }
 
-function vStart() {
-  return '<h2>歡迎線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' +
-    '<button class="big" onclick="go(\'old\')"><b>我點過燈</b><span>輸入姓名、電話，直接選擇以前的被祈福人</span></button>' +
-    '<button class="big" onclick="go(\'new\')"><b>第一次點燈</b><span>填寫聯絡資料與被祈福人生辰</span></button>';
-}
-function vLookup() {
-  return '<h2>查詢點燈紀錄</h2><p class="sub">請輸入上次點燈時登記的姓名與電話。</p><div class="card">' +
-    '<label>姓名</label><input type="text" value="' + esc(S.who.name) + '" oninput="S.who.name=this.value.trim()" autocomplete="name">' +
-    '<label>電話（手機或市話）</label><input type="tel" value="' + esc(S.who.phone) + '" oninput="S.who.phone=this.value.replace(/\\D/g,\'\')" placeholder="0912345678 或 0624361681" inputmode="numeric" maxlength="12"></div>' +
-    (CONFIG.GAS_URL ? '' : '<p class="sub">測試帳號：王小明 / 0912345678</p>');
-}
-function vInfo() {
-  var w = S.who;
-  return '<h2>聯絡資料</h2><p class="sub">點燈人（聯絡人）的資料，感謝狀會寄到這裡。</p><div class="card">' +
-    '<label>姓名 *</label><input type="text" value="' + esc(w.name) + '" oninput="S.who.name=this.value.trim()">' +
-    '<label>電話 *（手機或市話）</label><input type="tel" value="' + esc(w.phone) + '" oninput="S.who.phone=this.value.replace(/\\D/g,\'\')" inputmode="numeric" maxlength="12" placeholder="0912345678">' +
-    '<label>是否郵寄紙本感謝狀</label><div class="seg"><button class="' + (w.mail === 'Yes' ? 'on' : '') + '" onclick="S.who.mail=\'Yes\';render()">要郵寄</button><button class="' + (w.mail === 'No' ? 'on' : '') + '" onclick="S.who.mail=\'No\';render()">不用</button></div>' +
-    (w.mail === 'Yes' ?
-      '<div class="row"><div><label>郵遞區號</label><input type="text" value="' + esc(w.zip) + '" oninput="S.who.zip=this.value.trim()" inputmode="numeric" maxlength="6"></div><div><label>縣市及地區 *</label><input type="text" value="' + esc(w.area) + '" oninput="S.who.area=this.value.trim()" placeholder="臺南市安南區"></div></div>' +
-      '<label>街道地址 *</label><input type="text" value="' + esc(w.addr) + '" oninput="S.who.addr=this.value.trim()">' : '') +
-    '<label>Email（電子感謝狀，選填）</label><input type="email" value="' + esc(w.email) + '" oninput="S.who.email=this.value.trim()"></div>';
-}
+VIEWS = {
+  home: function () {
+    return '<h2>歡迎</h2><p class="sub">請選擇要辦理的項目。</p>' +
+      '<button class="big" onclick="goStep(\'lampStart\')"><b>線上點燈</b><span>' + CONFIG.YEAR + '・太歲燈、光明燈、財利燈，每盞 ' + CONFIG.PRICE + ' 元</span></button>' +
+      '<button class="big alt" onclick="goStep(\'memStart\')"><b>弘道會會員</b><span>申請入會、繳交年費、復會（' + CONFIG.MEMBER_YEAR + '年費 ' + CONFIG.MEMBER_FEE.toLocaleString() + ' 元）</span></button>';
+  },
+  lampStart: function () {
+    return '<h2>線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' +
+      '<button class="big" onclick="startFlow(\'lampOld\')"><b>我點過燈</b><span>輸入姓名、電話，直接選擇以前的被祈福人</span></button>' +
+      '<button class="big" onclick="startFlow(\'lampNew\')"><b>第一次點燈</b><span>填寫聯絡資料與被祈福人生辰</span></button>' +
+      '<button class="link2" onclick="goStep(\'home\')">回首頁</button>';
+  },
+  memStart: function () {
+    return '<h2>弘道會會員</h2><p class="sub">' + CONFIG.MEMBER_YEAR + '會員年費 ' + money(CONFIG.MEMBER_FEE) + '，無入會費。</p>' +
+      '<button class="big alt" onclick="startFlow(\'memRenew\')"><b>我是會員</b><span>繳交年費，或停會、欠費後復會</span></button>' +
+      '<button class="big alt" onclick="startFlow(\'memJoin\')"><b>申請入會</b><span>第一次加入弘道會</span></button>' +
+      '<button class="link2" onclick="goStep(\'home\')">回首頁</button>';
+  },
+  lookup: function () {
+    return '<h2>查詢點燈紀錄</h2><p class="sub">請輸入上次點燈時登記的姓名與電話。</p><div class="card">' +
+      inp('姓名', 'who.name') + inp('電話（手機或市話）', 'who.phone', { type: 'tel', num: 1, max: 12, ph: '0912345678 或 0624361681' }) + '</div>' +
+      (CONFIG.GAS_URL ? '' : '<p class="sub">測試帳號：王小明 / 0912345678</p>');
+  },
+  mlookup: function () {
+    return '<h2>查詢會員資料</h2><p class="sub">請輸入會員登記的姓名與電話。</p><div class="card">' +
+      inp('姓名', 'who.name') + inp('電話（手機或市話）', 'who.phone', { type: 'tel', num: 1, max: 12, ph: '0912345678' }) + '</div>' +
+      (CONFIG.GAS_URL ? '' : '<p class="sub">測試帳號：王小明 / 0912345678</p>');
+  },
+  contact: function () {
+    var c = S.contact || {}, u = S.upd;
+    var h = '<h2>確認聯絡資料</h2>';
+    if (isMem() && S.member) h += '<p class="sub">' + esc(S.member.name) + '，會員狀態：<b>' + esc(S.member.status || '—') + '</b>，本次辦理：<b>' + esc(S.member.kind) + '</b></p>';
+    else h += '<p class="sub">感謝狀與通知會使用以下資料。</p>';
+    h += '<div class="card"><div class="cur">目前登記電話：' + esc(c.phone || '（未登記）') + '<br>目前登記地址：' + esc(c.addr || '（未登記）') + '</div>' +
+      '<div class="seg"><button class="' + (u.on ? '' : 'on') + '" onclick="S.upd.on=false;render()">資料正確</button><button class="' + (u.on ? 'on' : '') + '" onclick="S.upd.on=true;render()">我要更新</button></div>';
+    if (u.on) h += '<p class="sub" style="margin:10px 0 0">只填要更新的項目；地址要整筆填寫。</p>' +
+      inp('新電話', 'upd.phone', { type: 'tel', num: 1, max: 12 }) + addrFields('upd', false);
+    return h + '</div>';
+  },
+  info: function () {
+    var w = S.who;
+    return '<h2>聯絡資料</h2><p class="sub">點燈人（聯絡人）的資料，建檔與寄送感謝狀使用。</p><div class="card">' +
+      inp('姓名 *', 'who.name') + inp('電話 *（手機或市話）', 'who.phone', { type: 'tel', num: 1, max: 12, ph: '0912345678' }) +
+      addrFields('who', true) +
+      '<label>是否郵寄紙本感謝狀</label>' + seg('who.mail', [{ v: 'Yes', t: '要郵寄' }, { v: 'No', t: '不用' }]) +
+      inp('Email（電子感謝狀，選填）', 'who.email', { type: 'email' }) + '</div>';
+  },
+  mjoin: function () {
+    return '<h2>申請入會</h2><p class="sub">請填寫入會資料，* 為必填。</p><div class="card">' +
+      inp('姓名 *', 'who.name') +
+      '<label>性別 *</label>' + seg('who.gender', [{ v: '男', t: '男' }, { v: '女', t: '女' }]) +
+      '<label>出生日期 *（國曆）</label><input type="date" value="' + esc(S.who.birth.replace(/\//g, '-')) + '" max="' + new Date().toISOString().slice(0, 10) + '" onchange="S.who.birth=this.value.replace(/-/g,\'/\')">' +
+      inp('身分證字號 *', 'who.idno', { max: 10, ph: 'A123456789' }) +
+      inp('電話 *（手機或市話）', 'who.phone', { type: 'tel', num: 1, max: 12 }) +
+      addrFields('who', true) +
+      inp('Email（選填）', 'who.email', { type: 'email' }) + '</div>' +
+      '<div class="card"><b>個人資料蒐集告知</b><div class="notice">' + PRIVACY + '</div>' +
+      '<label class="chk"><input type="checkbox"' + (S.consent ? ' checked' : '') + ' onchange="S.consent=this.checked">我已閱讀並同意上述個人資料蒐集、處理及利用</label></div>';
+  },
+  mmanual: function () {
+    return '<h2>填寫會員資料</h2><p class="sub">查不到您的會員資料，送出後由宮內人工核對。</p><div class="card">' +
+      '<label>辦理項目</label>' + seg('who.kind', [{ v: '繳年費', t: '繳年費' }, { v: '復會', t: '復會' }]) +
+      inp('姓名 *', 'who.name') + inp('電話 *（手機或市話）', 'who.phone', { type: 'tel', num: 1, max: 12 }) +
+      addrFields('who', true) + inp('Email（選填）', 'who.email', { type: 'email' }) + '</div>';
+  },
+  people: function () {
+    var h = '<h2>選擇被祈福人與燈別</h2><p class="sub">' + (S.flow === 'lampOld' ? '勾選今年要點燈的人，再選燈別數量。' : '填寫每位被祈福人的生辰，再選燈別數量。') + '</p>';
+    S.people.forEach(function (p) {
+      if (p.existing) {
+        h += '<div class="card' + (p.sel ? ' sel' : '') + '"><div class="person-h"><label class="chk" style="margin:0"><input type="checkbox"' + (p.sel ? ' checked' : '') + ' onchange="toggle(' + p.id + ',this.checked)"><b>' + esc(p.name) + '</b><span class="tag">生肖' + esc(p.zodiac) + '</span></label></div>' + lampRows(p) + '</div>';
+      } else {
+        h += '<div class="card sel"><div class="person-h"><b>新被祈福人</b><button class="link" onclick="removeP(' + p.id + ')">移除</button></div>' +
+          '<label>被祈福人姓名</label><input type="text" value="' + esc(p.name) + '" oninput="getP(' + p.id + ').name=this.value.trim()">' + birthForm(p) + lampRows(p) + '</div>';
+      }
+    });
+    return h + '<button class="add" onclick="addP()">＋ 新增被祈福人</button>';
+  },
+  pay: function () {
+    return '<h2>付款方式</h2><p class="sub">合計 ' + money(total()) + '</p><div class="card">' +
+      '<div class="seg"><button class="' + (S.pay === '現場' ? 'on' : '') + '" onclick="S.pay=\'現場\';render()">現場付款</button><button class="' + (S.pay === '匯款' ? 'on' : '') + '" onclick="S.pay=\'匯款\';render()">匯款</button></div>' +
+      (S.pay === '匯款' ? bankBox() + inp('匯款帳號後五碼（匯款後填寫，可之後再補）', 'last5', { type: 'tel', num: 1, max: 5 })
+        : '<p class="sub" style="margin:10px 0 0">請至宮內服務處繳費。</p>') + '</div>';
+  },
+  confirm: function () {
+    var payTxt = '<div class="card">付款方式：<b>' + (S.pay === '匯款' ? '匯款' + (S.last5 ? '（後五碼 ' + esc(S.last5) + '）' : '') : '現場付款') + '</b></div>';
+    var updTxt = (S.upd.on && (S.upd.phone || S.upd.addr)) ? '<div class="card">更新聯絡資料：' + esc([S.upd.phone, [S.upd.zip, S.upd.area, S.upd.addr].filter(Boolean).join(' ')].filter(Boolean).join('、')) + '</div>' : '';
+    if (isMem()) {
+      var kind = S.flow === 'memJoin' ? '入會' : S.flow === 'memManual' ? S.who.kind : (S.member && S.member.kind);
+      var rows = '<tr><td>辦理項目</td><td><b>' + esc(kind) + '</b></td></tr><tr><td>姓名</td><td>' + esc(S.who.name) + '</td></tr>';
+      if (S.flow === 'memJoin') rows += '<tr><td>性別</td><td>' + esc(S.who.gender) + '</td></tr><tr><td>出生日期</td><td>' + esc(S.who.birth) + '</td></tr>' +
+        '<tr><td>身分證字號</td><td>' + esc(S.who.idno.slice(0, 3) + '****' + S.who.idno.slice(-3)) + '</td></tr>';
+      rows += '<tr><td>' + CONFIG.MEMBER_YEAR + '年費</td><td><b>' + money(total()) + '</b></td></tr>';
+      return '<h2>確認申請內容</h2><div class="card"><table>' + rows + '</table></div>' + updTxt + payTxt;
+    }
+    var lr = active().map(function (p) {
+      var l = CONFIG.LAMPS.filter(function (k) { return p.lamps[k] > 0; }).map(function (k) { return k + '×' + p.lamps[k]; }).join('、');
+      var z = p.existing ? '生肖' + p.zodiac : (bi(p).ok ? bi(p).text : '');
+      return '<tr><td><b>' + esc(p.name) + '</b><br><small style="color:var(--mute)">' + esc(z) + '</small><br>' + l + '</td><td>' + money(lampCount(p) * CONFIG.PRICE) + '</td></tr>';
+    }).join('');
+    return '<h2>確認點燈內容</h2><p class="sub">' + CONFIG.YEAR + '・點燈人 ' + esc(S.who.name) + '</p>' +
+      '<div class="card"><table>' + lr + '<tr><td><b>合計</b></td><td><b>' + money(total()) + '</b></td></tr></table></div>' + updTxt + payTxt;
+  },
+  done: function () {
+    var r = S.result;
+    return '<div class="done"><h2>' + (isMem() ? '申請完成' : '點燈登記完成') + '</h2><p class="sub">您的報名編號</p><div class="no">' + esc(r.lampNo) + '</div><p class="sub">合計 ' + money(r.total) + '</p></div>' +
+      (S.pay === '匯款' ? '<div class="card"><b>請匯款至以下帳戶</b>' + bankBox() + '</div>'
+        : '<div class="card">請至宮內服務處繳費，並告知報名編號。</div>') +
+      '<p class="sub" style="text-align:center">' + (S.lineUserId ? '明細已傳送到您的 LINE。' : '') + '神明保佑，平安順心。</p>' +
+      '<button class="link2" onclick="restart()">回首頁</button>' +
+      (S.lineUserId && window.liff ? '<button class="btn" style="width:100%;margin-top:10px" onclick="liff.closeWindow()">關閉</button>' : '');
+  }
+};
+
 function lampRows(p) {
   return '<div class="lamps' + (p.sel ? '' : ' dis') + '">' + CONFIG.LAMPS.map(function (k) {
     return '<div class="lamp"><span class="n">' + k + '</span><div class="step"><button onclick="lamp(' + p.id + ',\'' + k + '\',-1)">−</button><span>' + (p.lamps[k] || 0) + '</span><button onclick="lamp(' + p.id + ',\'' + k + '\',1)">＋</button></div></div>';
@@ -266,47 +419,13 @@ function birthForm(p) {
   if (b.y) { var r = bi(p); h += '<div class="preview' + (r.ok ? '' : ' bad') + '">' + esc(r.ok ? r.text : r.err) + '</div>'; }
   return h;
 }
-function vPeople() {
-  var h = '<h2>選擇被祈福人與燈別</h2><p class="sub">' + (S.mode === 'old' ? '勾選今年要點燈的人，再選燈別數量。' : '填寫每位被祈福人的生辰，再選燈別數量。') + '</p>';
-  S.people.forEach(function (p) {
-    if (p.existing) {
-      h += '<div class="card' + (p.sel ? ' sel' : '') + '"><div class="person-h"><label class="chk" style="margin:0"><input type="checkbox"' + (p.sel ? ' checked' : '') + ' onchange="toggle(' + p.id + ',this.checked)"><b>' + esc(p.name) + '</b><span class="tag">生肖' + esc(p.zodiac) + '</span></label></div>' + lampRows(p) + '</div>';
-    } else {
-      h += '<div class="card sel"><div class="person-h"><b>新被祈福人</b><button class="link" onclick="removeP(' + p.id + ')">移除</button></div>' +
-        '<label>被祈福人姓名</label><input type="text" value="' + esc(p.name) + '" oninput="getP(' + p.id + ').name=this.value.trim()">' + birthForm(p) + lampRows(p) + '</div>';
-    }
-  });
-  return h + '<button class="add" onclick="addP()">＋ 新增被祈福人</button>';
-}
-function vPay() {
-  var bank = '<div class="bank">' + Object.keys(CONFIG.BANK).map(function (k) { return '<div><span>' + k + '</span><b>' + esc(CONFIG.BANK[k]) + '</b></div>'; }).join('') + '</div>';
-  return '<h2>付款方式</h2><p class="sub">合計 ' + money(total()) + '</p><div class="card">' +
-    '<div class="seg"><button class="' + (S.pay === '現場' ? 'on' : '') + '" onclick="S.pay=\'現場\';render()">現場付款</button><button class="' + (S.pay === '匯款' ? 'on' : '') + '" onclick="S.pay=\'匯款\';render()">匯款</button></div>' +
-    (S.pay === '匯款' ? bank + '<label>匯款帳號後五碼（匯款後填寫，可之後再補）</label><input type="tel" maxlength="5" inputmode="numeric" value="' + esc(S.last5) + '" oninput="S.last5=this.value.replace(/\\D/g,\'\')">'
-      : '<p class="sub" style="margin:10px 0 0">請於點燈期間至宮內服務處繳費。</p>') + '</div>';
-}
-function vConfirm() {
-  var rows = active().map(function (p) {
-    var l = CONFIG.LAMPS.filter(function (k) { return p.lamps[k] > 0; }).map(function (k) { return k + '×' + p.lamps[k]; }).join('、');
-    var z = p.existing ? '生肖' + p.zodiac : (bi(p).ok ? bi(p).text : '');
-    return '<tr><td><b>' + esc(p.name) + '</b><br><small style="color:var(--mute)">' + esc(z) + '</small><br>' + l + '</td><td>' + money(lampCount(p) * CONFIG.PRICE) + '</td></tr>';
-  }).join('');
-  return '<h2>確認點燈內容</h2><p class="sub">' + CONFIG.YEAR + '・點燈人 ' + esc(S.who.name) + '（' + esc(S.who.phone) + '）</p>' +
-    '<div class="card"><table>' + rows + '<tr><td><b>合計</b></td><td><b>' + money(total()) + '</b></td></tr></table></div>' +
-    '<div class="card">付款方式：<b>' + (S.pay === '匯款' ? '匯款' + (S.last5 ? '（後五碼 ' + esc(S.last5) + '）' : '') : '現場付款') + '</b></div>';
-}
-function vDone() {
-  var r = S.result;
-  return '<div class="done"><h2>點燈登記完成</h2><p class="sub">您的點燈編號</p><div class="no">' + esc(r.lampNo) + '</div><p class="sub">合計 ' + money(r.total) + '</p></div>' +
-    (S.pay === '匯款' ? '<div class="card"><b>請匯款至以下帳戶</b><div class="bank">' + Object.keys(CONFIG.BANK).map(function (k) { return '<div><span>' + k + '</span><b>' + esc(CONFIG.BANK[k]) + '</b></div>'; }).join('') + '</div></div>'
-      : '<div class="card">請於點燈期間至宮內服務處繳費，並告知點燈編號。</div>') +
-    '<p class="sub" style="text-align:center">' + (S.lineUserId ? '點燈明細已傳送到您的 LINE。' : '') + '神明保佑，平安順心。</p>' +
-    (S.lineUserId ? '<button class="btn" style="width:100%" onclick="liff.closeWindow()">關閉</button>' : '');
-}
 
 /* ========= 動作 ========= */
 function getP(id) { return S.people.filter(function (p) { return p.id === id; })[0]; }
-function go(mode) { S.mode = mode; S.err = ''; S.step = mode === 'old' ? 'lookup' : 'info'; render(); }
+function goStep(st) { S.err = ''; S.notFound = false; S.step = st; if (st === 'home' || st === 'lampStart' || st === 'memStart') S.flow = null; render(); window.scrollTo(0, 0); }
+function startFlow(f) { S.flow = f; S.err = ''; S.notFound = false; S.step = FLOWS[f][2]; render(); window.scrollTo(0, 0); }
+function toManual() { S.flow = 'memManual'; S.err = ''; S.notFound = false; S.step = 'mmanual'; render(); }
+function restart() { location.href = location.pathname + location.search; }
 function lamp(id, k, d) { var p = getP(id); p.lamps[k] = Math.max(0, Math.min(9, (p.lamps[k] || 0) + d)); render(); }
 function toggle(id, v) { getP(id).sel = v; render(); }
 function addP() { S.people.push(newPerson()); render(); }
@@ -314,16 +433,36 @@ function removeP(id) { S.people = S.people.filter(function (p) { return p.id !==
 function setCal(id, c) { var b = getP(id).b; b.cal = c; b.leap = false; if (c === '國曆' && b.d > 31) b.d = ''; if (c === '農曆' && b.d > 30) b.d = ''; render(); }
 function setB(id, el) { var b = getP(id).b, k = el.dataset.k; b[k] = el.type === 'checkbox' ? el.checked : el.value; render(); }
 function phoneOk(p) { return /^0\d{7,9}$/.test(p); }
+function twIdOk(id) {
+  if (!/^[A-Z][1289]\d{8}$/.test(id)) return false;
+  var map = 'ABCDEFGHJKLMNPQRSTUVXYWZIO', n = map.indexOf(id[0]) + 10, sum = Math.floor(n / 10) + (n % 10) * 9;
+  for (var i = 1; i < 9; i++) sum += Number(id[i]) * (9 - i);
+  return (sum + Number(id[9])) % 10 === 0;
+}
 
 function validate() {
-  var w = S.who;
-  if (S.step === 'lookup' || S.step === 'info') {
+  var w = S.who, u = S.upd, st = S.step;
+  if (['lookup', 'mlookup', 'info', 'mjoin', 'mmanual'].indexOf(st) >= 0) {
     if (!w.name) return '請輸入姓名';
     if (!phoneOk(w.phone)) return '請輸入正確的電話號碼（手機或市話，市話請加區碼）';
-    if (S.step === 'info' && w.mail === 'Yes' && (!w.area || !w.addr)) return '要郵寄感謝狀，請填寫地址';
+  }
+  if (['info', 'mjoin', 'mmanual'].indexOf(st) >= 0) {
+    if (!w.area || !w.addr) return '請填寫地址（縣市及地區、街道地址）';
     if (w.email && !/^\S+@\S+\.\S+$/.test(w.email)) return 'Email 格式不正確';
   }
-  if (S.step === 'people') {
+  if (st === 'mjoin') {
+    if (!w.gender) return '請選擇性別';
+    if (!/^\d{4}\/\d{2}\/\d{2}$/.test(w.birth)) return '請填寫出生日期';
+    w.idno = w.idno.toUpperCase();
+    if (!twIdOk(w.idno)) return '身分證字號格式不正確，請再確認';
+    if (!S.consent) return '請勾選同意個人資料蒐集、處理及利用';
+  }
+  if (st === 'contact' && u.on) {
+    if (u.phone && !phoneOk(u.phone)) return '新電話格式不正確';
+    if ((u.area || u.addr || u.zip) && (!u.area || !u.addr)) return '更新地址請填寫縣市及地區與街道地址';
+    if (!u.phone && !u.addr) return '請填寫要更新的電話或地址，或選「資料正確」';
+  }
+  if (st === 'people') {
     if (!active().length) return '請至少為一位被祈福人選擇燈別';
     for (var i = 0; i < S.people.length; i++) {
       var p = S.people[i];
@@ -336,40 +475,53 @@ function validate() {
   }
   return '';
 }
+function advance() { var f = FLOWS[S.flow]; S.step = f[f.indexOf(S.step) + 1]; render(); window.scrollTo(0, 0); }
 function next() {
   S.err = validate(); if (S.err) return render();
-  if (S.step === 'lookup') {
-    S.busy = true; render();
-    api('lookup', { name: S.who.name, phone: S.who.phone }).then(function (r) {
+  if (S.step === 'lookup' || S.step === 'mlookup') {
+    var mem = S.step === 'mlookup';
+    S.busy = true; S.notFound = false; render();
+    api(mem ? 'memberLookup' : 'lookup', { name: S.who.name, phone: S.who.phone }).then(function (r) {
       S.busy = false;
-      if (!r.ok) { S.err = r.msg || '查無資料'; return render(); }
-      S.people = r.people.map(function (x) { var p = newPerson(x.name); p.existing = true; p.sel = false; p.key = x.key; p.zodiac = x.zodiac; return p; });
-      S.step = 'people'; render();
+      if (!r.ok) { S.err = r.msg || '查無資料'; S.notFound = !!r.notFound; return render(); }
+      S.contact = r.contact || null;
+      if (mem) S.member = r.member;
+      else S.people = r.people.map(function (x) { var p = newPerson(x.name); p.existing = true; p.sel = false; p.key = x.key; p.zodiac = x.zodiac; return p; });
+      advance();
     }).catch(function () { S.busy = false; S.err = '連線失敗，請稍後再試'; render(); });
     return;
   }
-  if (S.step === 'info') { if (!S.people.length) S.people.push(newPerson(S.who.name)); S.step = 'people'; return render(); }
-  if (S.step === 'people') { S.step = 'pay'; return render(); }
-  if (S.step === 'pay') { S.step = 'confirm'; return render(); }
+  if (S.step === 'info' && !S.people.length) S.people.push(newPerson(S.who.name));
   if (S.step === 'confirm') return submit();
+  advance();
 }
 function back() {
-  S.err = ''; var f = FLOW[S.mode], i = f.indexOf(S.step);
-  S.step = f[i - 1]; if (S.step === 'start') { S.people = []; S.mode = null; }
-  render();
+  S.err = ''; S.notFound = false;
+  var f = FLOWS[S.flow], i = f.indexOf(S.step);
+  if (S.flow === 'memManual' && S.step === 'mmanual') { S.flow = 'memRenew'; S.step = 'mlookup'; return render(); }
+  if (i <= 2) { S.people = []; S.contact = null; S.member = null; return goStep(f[1]); }
+  S.step = f[i - 1]; render();
 }
 function submit() {
-  var data = {
-    reqId: S.reqId || (S.reqId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8)),
-    mode: S.mode, year: CONFIG.YEAR, who: S.who, pay: S.pay, last5: S.last5, total: total(),
-    people: active().map(function (p) {
-      var o = { name: p.name, existing: p.existing, key: p.key || '', lamps: p.lamps };
-      if (!p.existing) o.birth = bi(p).ragic;
-      return o;
-    })
-  };
+  var reqId = S.reqId || (S.reqId = Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+  var upd = S.upd.on ? { phone: S.upd.phone, zip: S.upd.zip, area: S.upd.area, addr: S.upd.addr } : null;
+  var action, data;
+  if (isMem()) {
+    action = 'memberSubmit';
+    data = { reqId: reqId, mode: S.flow === 'memRenew' ? 'renew' : S.flow === 'memJoin' ? 'join' : 'manual',
+      who: S.who, update: upd, consent: S.consent, pay: S.pay, last5: S.last5, total: total() };
+  } else {
+    action = 'submit';
+    data = { reqId: reqId, mode: S.flow === 'lampOld' ? 'old' : 'new', year: CONFIG.YEAR, who: S.who, update: upd,
+      pay: S.pay, last5: S.last5, total: total(),
+      people: active().map(function (p) {
+        var o = { name: p.name, existing: p.existing, key: p.key || '', lamps: p.lamps };
+        if (!p.existing) o.birth = bi(p).ragic;
+        return o;
+      }) };
+  }
   S.busy = true; render();
-  api('submit', data).then(function (r) {
+  api(action, data).then(function (r) {
     S.busy = false;
     if (!r.ok) { S.err = r.msg || '送出失敗，請稍後再試'; return render(); }
     S.result = r; S.step = 'done'; render(); window.scrollTo(0, 0);
@@ -377,12 +529,15 @@ function submit() {
 }
 document.getElementById('next').onclick = next;
 document.getElementById('back').onclick = back;
-document.getElementById('yearTxt').textContent = CONFIG.YEAR + '・太歲燈 光明燈 財利燈';
 if (!CONFIG.GAS_URL) document.getElementById('testbar').innerHTML = '<div class="test">測試模式：使用假資料，不會寫入 Ragic</div>';
 else if (QS.has('nopush')) document.getElementById('testbar').innerHTML = '<div class="test">測試模式：會寫入 Ragic，但不會推播 LINE</div>';
 
 /* ========= LINE ========= */
-function start() { render(); }
+function start() {
+  var go = QS.get('go');                     // ?go=lamp 或 ?go=member 可直接進入
+  if (go === 'lamp') S.step = 'lampStart'; else if (go === 'member') S.step = 'memStart';
+  render();
+}
 if (CONFIG.LIFF_ID && window.liff) {
   liff.init({ liffId: CONFIG.LIFF_ID }).then(function () {
     if (!liff.isLoggedIn()) { liff.login(); return; }
