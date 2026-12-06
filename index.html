@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>包清府 線上點燈</title>
+<script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.js"></script>
+<script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+<style>
+:root{--red:#9b1c1c;--red2:#7a1414;--gold:#c9973a;--gold-l:#f6ead2;--bg:#fbf7ef;--ink:#2b2118;--mute:#7b6d5e;--line:#e7dcc8;--ok:#2f7d4f;--err:#b42318}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;background:var(--bg);color:var(--ink);font-size:16px;line-height:1.55;padding-bottom:96px}
+header{background:linear-gradient(160deg,var(--red),var(--red2));color:#fff;text-align:center;padding:22px 16px 18px;border-bottom:3px solid var(--gold)}
+header h1{font-size:22px;letter-spacing:4px;font-weight:700}
+header p{font-size:13px;color:var(--gold-l);margin-top:2px;letter-spacing:1px}
+main{max-width:520px;margin:0 auto;padding:16px}
+.steps{display:flex;gap:6px;margin:4px 0 16px}
+.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}
+.steps i.on{background:var(--gold)}
+h2{font-size:19px;margin:4px 0 4px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+.card.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold-l)}
+.big{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 16px;margin-bottom:12px;font:inherit;color:inherit;cursor:pointer}
+.big b{display:block;font-size:18px;color:var(--red)}
+.big span{font-size:14px;color:var(--mute)}
+label{display:block;font-size:14px;color:var(--mute);margin:10px 0 4px}
+input[type=text],input[type=tel],input[type=email],select{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--gold);border-color:var(--gold)}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:4px}
+.seg button{flex:1;padding:9px 0;border:0;background:#fff;font:inherit;color:var(--mute);cursor:pointer}
+.seg button.on{background:var(--red);color:#fff}
+.chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:15px;color:var(--ink)}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+.lamps{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}
+.lamp{display:flex;align-items:center;justify-content:space-between;padding:6px 0}
+.lamp .n{font-weight:600}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:20px;color:var(--red);cursor:pointer}
+.step span{min-width:28px;text-align:center;font-weight:700}
+.dis{opacity:.4;pointer-events:none}
+.person-h{display:flex;justify-content:space-between;align-items:center}
+.person-h b{font-size:17px}
+.tag{font-size:12px;background:var(--gold-l);color:#8a5d14;border-radius:10px;padding:2px 8px;margin-left:6px}
+.link{background:none;border:0;color:var(--red);font:inherit;font-size:14px;cursor:pointer;padding:4px}
+.add{width:100%;padding:12px;border:1.5px dashed var(--gold);border-radius:12px;background:transparent;color:#8a5d14;font:inherit;cursor:pointer;margin-bottom:12px}
+.preview{margin-top:10px;font-size:14px;padding:8px 10px;border-radius:8px;background:#f3f8f4;color:var(--ok)}
+.preview.bad{background:#fdf0ef;color:var(--err)}
+.err{color:var(--err);font-size:14px;margin:8px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom))}
+.bar .in{max-width:520px;margin:0 auto;display:flex;gap:10px;align-items:center}
+.bar .tot{flex:1;font-size:14px;color:var(--mute)}
+.bar .tot b{display:block;font-size:20px;color:var(--red)}
+.btn{background:var(--red);color:#fff;border:0;border-radius:10px;padding:12px 22px;font:inherit;font-weight:600;cursor:pointer}
+.btn.gh{background:#fff;color:var(--red);border:1px solid var(--red)}
+.btn:disabled{opacity:.5}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:6px 0;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;white-space:nowrap}
+.bank{background:var(--gold-l);border-radius:10px;padding:12px;margin-top:10px;font-size:15px}
+.bank div{display:flex;justify-content:space-between;padding:2px 0}
+.done{text-align:center;padding:20px 0}
+.done .no{font-size:26px;font-weight:700;color:var(--red);letter-spacing:2px;margin:6px 0}
+.test{background:#fff4d6;color:#8a5d14;font-size:13px;text-align:center;padding:6px}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid #fff;border-right-color:transparent;border-radius:50%;animation:s .8s linear infinite;vertical-align:-3px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div id="testbar"></div>
+<header><h1>包清府 線上點燈</h1><p id="yearTxt"></p></header>
+<main id="app"></main>
+<div class="bar" id="bar" style="display:none"><div class="in"><div class="tot" id="tot"></div><button class="btn gh" id="back">上一步</button><button class="btn" id="next">下一步</button></div></div>
+
+<script>
+/* ========= 設定 ========= */
+var CONFIG = {
+  GAS_URL: '',        // GAS 網頁應用程式網址；空白 = 測試模式（假資料，不會寫入 Ragic）
+  LIFF_ID: '',        // LINE LIFF ID；空白 = 不啟用 LINE
+  YEAR: '丁未年116',
+  PRICE: 500,
+  LAMPS: ['太歲燈', '光明燈', '財利燈'],
+  BANK: { 銀行: '臺灣企銀（050）', 分行: '台南分行（7107）', 帳號: '710-12-109630', 戶名: '台灣包清府閭羅天子弘道會' }
+};
+// 生辰換算（瀏覽器與 node 共用）。依賴 lunar-javascript 的 Solar / Lunar
+var ZODIAC = ['鼠','牛','虎','兔','龍','蛇','馬','羊','猴','雞','狗','豬'];
+var CN_NUM = ['','一','二','三','四','五','六','七','八','九','十','十一','十二'];
+var HOURS = ['子時：23點到1點','丑時：1點到3點','寅時：3點到5點','卯時：5點到7點','辰時：7點到9點','巳時：9點到11點',
+  '午時：11點到13點','未時：13點到15點','申時：15點到17點','酉時：17點到19點','戌時：19點到21點','亥時：21點到23點','吉時'];
+
+function cnDay(d) {
+  if (d <= 10) return (d === 10 ? '十' : CN_NUM[d]) + '日';
+  if (d < 20) return '十' + CN_NUM[d - 10] + '日';
+  if (d === 20) return '二十日';
+  if (d < 30) return '二十' + CN_NUM[d - 20] + '日';
+  return '三十日';
+}
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+// b = {cal:'國曆'|'農曆', y, m, d, leap, hour, yearOnly}
+// 回傳 {ok, err, text, ragic:{...}}
+function birthInfo(b, Solar, Lunar) {
+  try {
+    var y = +b.y, m = +b.m, d = +b.d;
+    if (!y) return { ok: false, err: '請選出生年' };
+    var lunarYear, ganzhi, monthTxt, dayTxt, leap = false, solarTxt = '';
+    if (b.yearOnly) {
+      // 只知道年：以農曆年處理，月日為吉月吉日
+      var ly = Lunar.fromYmd(y, 6, 1);
+      lunarYear = y; ganzhi = ly.getYearInGanZhi(); monthTxt = '吉月'; dayTxt = '吉日';
+    } else {
+      if (!m || !d) return { ok: false, err: '請選月、日' };
+      var lunar;
+      if (b.cal === '國曆') {
+        var dt = new Date(y, m - 1, d);
+        if (dt.getMonth() !== m - 1 || dt.getDate() !== d) return { ok: false, err: '國曆日期不存在' };
+        var s = Solar.fromYmd(y, m, d);
+        lunar = s.getLunar();
+        solarTxt = y + '/' + pad(m) + '/' + pad(d);
+      } else {
+        lunar = Lunar.fromYmd(y, b.leap ? -m : m, d);
+        if (Math.abs(lunar.getMonth()) !== m || lunar.getDay() !== d) return { ok: false, err: '農曆日期不存在' };
+        var so = lunar.getSolar();
+        solarTxt = so.getYear() + '/' + pad(so.getMonth()) + '/' + pad(so.getDay());
+      }
+      lunarYear = lunar.getYear(); ganzhi = lunar.getYearInGanZhi();
+      leap = lunar.getMonth() < 0;
+      monthTxt = (leap ? '潤' : '') + CN_NUM[Math.abs(lunar.getMonth())] + '月';
+      dayTxt = cnDay(lunar.getDay());
+    }
+    var zodiac = ZODIAC[((lunarYear - 4) % 12 + 12) % 12];
+    var roc = lunarYear - 1911;
+    var yearTxt = ganzhi + '(民國' + roc + '年/' + lunarYear + '年生肖' + zodiac + ')';
+    var hour = b.hour || '吉時';
+    return {
+      ok: true,
+      zodiac: zodiac,
+      text: '農曆 ' + ganzhi + '年（民國' + roc + '年）生肖' + zodiac + '・' + monthTxt + dayTxt + '・' + hour.split('：')[0],
+      ragic: {
+        農曆年份: yearTxt, 農曆月份: monthTxt, 農曆日數: dayTxt, 農曆時辰: hour,
+        是否潤月: leap ? 'Yes' : 'No', 生肖: zodiac, 國曆生日: solarTxt
+      }
+    };
+  } catch (e) {
+    return { ok: false, err: (b.cal === '農曆' && b.leap) ? '這一年沒有這個閏月' : '日期不正確' };
+  }
+}
+
+
+</script>
+<script>
+/* ========= 狀態 ========= */
+var S = {
+  step: 'start', mode: null, err: '', busy: false,
+  who: { name: '', phone: '', zip: '', area: '', addr: '', mail: 'No', email: '' },
+  people: [], pay: '現場', last5: '', lineUserId: '', result: null
+};
+var uid = 0;
+function newPerson(name) {
+  return { id: ++uid, existing: false, sel: true, name: name || '',
+    b: { cal: '國曆', y: '', m: '', d: '', leap: false, hour: '', yearOnly: false },
+    lamps: { '太歲燈': 0, '光明燈': 0, '財利燈': 0 } };
+}
+function lampCount(p) { return CONFIG.LAMPS.reduce(function (s, k) { return s + (+p.lamps[k] || 0); }, 0); }
+function active() { return S.people.filter(function (p) { return p.sel && lampCount(p) > 0; }); }
+function total() { return active().reduce(function (s, p) { return s + lampCount(p) * CONFIG.PRICE; }, 0); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function money(n) { return 'NT$ ' + n.toLocaleString(); }
+function bi(p) { return birthInfo(p.b, Solar, Lunar); }
+
+/* ========= 後端 ========= */
+function api(action, data) {
+  if (!CONFIG.GAS_URL) return mockApi(action, data);
+  return fetch(CONFIG.GAS_URL, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: action, data: data, lineUserId: S.lineUserId })
+  }).then(function (r) { return r.json(); });
+}
+function mockApi(action, data) {
+  return new Promise(function (res) {
+    setTimeout(function () {
+      if (action === 'lookup') {
+        if (data.name === '王小明' && data.phone === '0912345678')
+          res({ ok: true, believer: { id: 'BAO-00999', name: '王小明' }, people: [
+            { key: 'BAO-00999-王小明', name: '王小明', zodiac: '龍' },
+            { key: 'BAO-00999-王大華', name: '王大華', zodiac: '兔' },
+            { key: 'BAO-00999-王小美', name: '王小美', zodiac: '豬' }] });
+        else res({ ok: false, msg: '查無資料，請確認姓名與電話是否與上次點燈時相同。' });
+      } else res({ ok: true, lampNo: '202612-T01', total: data.total });
+    }, 700);
+  });
+}
+
+/* ========= 畫面 ========= */
+var FLOW = { old: ['start', 'lookup', 'people', 'pay', 'confirm'], new: ['start', 'info', 'people', 'pay', 'confirm'] };
+function stepsBar() {
+  if (S.step === 'start' || S.step === 'done') return '';
+  var f = FLOW[S.mode], i = f.indexOf(S.step);
+  return '<div class="steps">' + f.slice(1).map(function (_, k) { return '<i class="' + (k < i ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+}
+function render() {
+  var h = stepsBar();
+  h += ({ start: vStart, lookup: vLookup, info: vInfo, people: vPeople, pay: vPay, confirm: vConfirm, done: vDone })[S.step]();
+  if (S.err) h += '<div class="err">' + esc(S.err) + '</div>';
+  document.getElementById('app').innerHTML = h;
+  bar();
+}
+function bar() {
+  var b = document.getElementById('bar'), next = document.getElementById('next');
+  if (S.step === 'start' || S.step === 'done') { b.style.display = 'none'; return; }
+  b.style.display = '';
+  var n = active().reduce(function (s, p) { return s + lampCount(p); }, 0);
+  document.getElementById('tot').innerHTML = (S.step === 'lookup' || S.step === 'info') ? '' : n + ' 盞<b>' + money(total()) + '</b>';
+  next.disabled = S.busy;
+  next.innerHTML = S.busy ? '<span class="spin"></span>處理中' : ({ lookup: '查詢', confirm: '確認送出' })[S.step] || '下一步';
+}
+
+function vStart() {
+  return '<h2>歡迎線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' +
+    '<button class="big" onclick="go(\'old\')"><b>我點過燈</b><span>輸入姓名、電話，直接選擇以前的被祈福人</span></button>' +
+    '<button class="big" onclick="go(\'new\')"><b>第一次點燈</b><span>填寫聯絡資料與被祈福人生辰</span></button>';
+}
+function vLookup() {
+  return '<h2>查詢點燈紀錄</h2><p class="sub">請輸入上次點燈時登記的姓名與電話。</p><div class="card">' +
+    '<label>姓名</label><input type="text" value="' + esc(S.who.name) + '" oninput="S.who.name=this.value.trim()" autocomplete="name">' +
+    '<label>電話（手機或市話）</label><input type="tel" value="' + esc(S.who.phone) + '" oninput="S.who.phone=this.value.replace(/\\D/g,\'\')" placeholder="0912345678 或 0624361681" inputmode="numeric" maxlength="12"></div>' +
+    (CONFIG.GAS_URL ? '' : '<p class="sub">測試帳號：王小明 / 0912345678</p>');
+}
+function vInfo() {
+  var w = S.who;
+  return '<h2>聯絡資料</h2><p class="sub">點燈人（聯絡人）的資料，感謝狀會寄到這裡。</p><div class="card">' +
+    '<label>姓名 *</label><input type="text" value="' + esc(w.name) + '" oninput="S.who.name=this.value.trim()">' +
+    '<label>電話 *（手機或市話）</label><input type="tel" value="' + esc(w.phone) + '" oninput="S.who.phone=this.value.replace(/\\D/g,\'\')" inputmode="numeric" maxlength="12" placeholder="0912345678">' +
+    '<label>是否郵寄紙本感謝狀</label><div class="seg"><button class="' + (w.mail === 'Yes' ? 'on' : '') + '" onclick="S.who.mail=\'Yes\';render()">要郵寄</button><button class="' + (w.mail === 'No' ? 'on' : '') + '" onclick="S.who.mail=\'No\';render()">不用</button></div>' +
+    (w.mail === 'Yes' ?
+      '<div class="row"><div><label>郵遞區號</label><input type="text" value="' + esc(w.zip) + '" oninput="S.who.zip=this.value.trim()" inputmode="numeric" maxlength="6"></div><div><label>縣市及地區 *</label><input type="text" value="' + esc(w.area) + '" oninput="S.who.area=this.value.trim()" placeholder="臺南市安南區"></div></div>' +
+      '<label>街道地址 *</label><input type="text" value="' + esc(w.addr) + '" oninput="S.who.addr=this.value.trim()">' : '') +
+    '<label>Email（電子感謝狀，選填）</label><input type="email" value="' + esc(w.email) + '" oninput="S.who.email=this.value.trim()"></div>';
+}
+function lampRows(p) {
+  return '<div class="lamps' + (p.sel ? '' : ' dis') + '">' + CONFIG.LAMPS.map(function (k) {
+    return '<div class="lamp"><span class="n">' + k + '</span><div class="step"><button onclick="lamp(' + p.id + ',\'' + k + '\',-1)">−</button><span>' + (p.lamps[k] || 0) + '</span><button onclick="lamp(' + p.id + ',\'' + k + '\',1)">＋</button></div></div>';
+  }).join('') + '</div>';
+}
+function opts(arr, v, ph) {
+  return '<option value="">' + ph + '</option>' + arr.map(function (o) { var val = o.v != null ? o.v : o, t = o.t != null ? o.t : o; return '<option value="' + val + '"' + (String(val) === String(v) ? ' selected' : '') + '>' + t + '</option>'; }).join('');
+}
+function birthForm(p) {
+  var b = p.b, yrs = [], ms = [], ds = [], nowY = new Date().getFullYear();
+  for (var y = nowY; y >= 1912; y--) yrs.push({ v: y, t: y + '（民國' + (y - 1911) + '）' });
+  for (var m = 1; m <= 12; m++) ms.push({ v: m, t: (b.cal === '農曆' ? CN_NUM[m] : m) + '月' });
+  var maxD = b.cal === '農曆' ? 30 : 31;
+  for (var d = 1; d <= maxD; d++) ds.push({ v: d, t: (b.cal === '農曆' ? cnDay(d) : d + '日') });
+  var f = 'onchange="setB(' + p.id + ',this)"';
+  var h = '<label>生日</label><div class="seg"><button class="' + (b.cal === '國曆' ? 'on' : '') + '" onclick="setCal(' + p.id + ',\'國曆\')">國曆</button><button class="' + (b.cal === '農曆' ? 'on' : '') + '" onclick="setCal(' + p.id + ',\'農曆\')">農曆</button></div>' +
+    '<div class="row" style="margin-top:8px"><select data-k="y" ' + f + '>' + opts(yrs, b.y, '年') + '</select></div>';
+  if (!b.yearOnly) h += '<div class="row" style="margin-top:8px"><select data-k="m" ' + f + '>' + opts(ms, b.m, '月') + '</select><select data-k="d" ' + f + '>' + opts(ds, b.d, '日') + '</select></div>' +
+    (b.cal === '農曆' ? '<label class="chk"><input type="checkbox" data-k="leap" ' + f + (b.leap ? ' checked' : '') + '>閏月</label>' : '');
+  h += '<label class="chk"><input type="checkbox" data-k="yearOnly" ' + f + (b.yearOnly ? ' checked' : '') + '>只知道出生年（月日以吉月吉日登記）</label>' +
+    '<label>出生時辰</label><select data-k="hour" ' + f + '>' + opts(HOURS.map(function (x) { return { v: x, t: x === '吉時' ? '吉時（不知道時辰）' : x }; }), b.hour, '請選擇') + '</select>';
+  if (b.y) { var r = bi(p); h += '<div class="preview' + (r.ok ? '' : ' bad') + '">' + esc(r.ok ? r.text : r.err) + '</div>'; }
+  return h;
+}
+function vPeople() {
+  var h = '<h2>選擇被祈福人與燈別</h2><p class="sub">' + (S.mode === 'old' ? '勾選今年要點燈的人，再選燈別數量。' : '填寫每位被祈福人的生辰，再選燈別數量。') + '</p>';
+  S.people.forEach(function (p) {
+    if (p.existing) {
+      h += '<div class="card' + (p.sel ? ' sel' : '') + '"><div class="person-h"><label class="chk" style="margin:0"><input type="checkbox"' + (p.sel ? ' checked' : '') + ' onchange="toggle(' + p.id + ',this.checked)"><b>' + esc(p.name) + '</b><span class="tag">生肖' + esc(p.zodiac) + '</span></label></div>' + lampRows(p) + '</div>';
+    } else {
+      h += '<div class="card sel"><div class="person-h"><b>新被祈福人</b><button class="link" onclick="removeP(' + p.id + ')">移除</button></div>' +
+        '<label>被祈福人姓名</label><input type="text" value="' + esc(p.name) + '" oninput="getP(' + p.id + ').name=this.value.trim()">' + birthForm(p) + lampRows(p) + '</div>';
+    }
+  });
+  return h + '<button class="add" onclick="addP()">＋ 新增被祈福人</button>';
+}
+function vPay() {
+  var bank = '<div class="bank">' + Object.keys(CONFIG.BANK).map(function (k) { return '<div><span>' + k + '</span><b>' + esc(CONFIG.BANK[k]) + '</b></div>'; }).join('') + '</div>';
+  return '<h2>付款方式</h2><p class="sub">合計 ' + money(total()) + '</p><div class="card">' +
+    '<div class="seg"><button class="' + (S.pay === '現場' ? 'on' : '') + '" onclick="S.pay=\'現場\';render()">現場付款</button><button class="' + (S.pay === '匯款' ? 'on' : '') + '" onclick="S.pay=\'匯款\';render()">匯款</button></div>' +
+    (S.pay === '匯款' ? bank + '<label>匯款帳號後五碼（匯款後填寫，可之後再補）</label><input type="tel" maxlength="5" inputmode="numeric" value="' + esc(S.last5) + '" oninput="S.last5=this.value.replace(/\\D/g,\'\')">'
+      : '<p class="sub" style="margin:10px 0 0">請於點燈期間至宮內服務處繳費。</p>') + '</div>';
+}
+function vConfirm() {
+  var rows = active().map(function (p) {
+    var l = CONFIG.LAMPS.filter(function (k) { return p.lamps[k] > 0; }).map(function (k) { return k + '×' + p.lamps[k]; }).join('、');
+    var z = p.existing ? '生肖' + p.zodiac : (bi(p).ok ? bi(p).text : '');
+    return '<tr><td><b>' + esc(p.name) + '</b><br><small style="color:var(--mute)">' + esc(z) + '</small><br>' + l + '</td><td>' + money(lampCount(p) * CONFIG.PRICE) + '</td></tr>';
+  }).join('');
+  return '<h2>確認點燈內容</h2><p class="sub">' + CONFIG.YEAR + '・點燈人 ' + esc(S.who.name) + '（' + esc(S.who.phone) + '）</p>' +
+    '<div class="card"><table>' + rows + '<tr><td><b>合計</b></td><td><b>' + money(total()) + '</b></td></tr></table></div>' +
+    '<div class="card">付款方式：<b>' + (S.pay === '匯款' ? '匯款' + (S.last5 ? '（後五碼 ' + esc(S.last5) + '）' : '') : '現場付款') + '</b></div>';
+}
+function vDone() {
+  var r = S.result;
+  return '<div class="done"><h2>點燈登記完成</h2><p class="sub">您的點燈編號</p><div class="no">' + esc(r.lampNo) + '</div><p class="sub">合計 ' + money(r.total) + '</p></div>' +
+    (S.pay === '匯款' ? '<div class="card"><b>請匯款至以下帳戶</b><div class="bank">' + Object.keys(CONFIG.BANK).map(function (k) { return '<div><span>' + k + '</span><b>' + esc(CONFIG.BANK[k]) + '</b></div>'; }).join('') + '</div></div>'
+      : '<div class="card">請於點燈期間至宮內服務處繳費，並告知點燈編號。</div>') +
+    '<p class="sub" style="text-align:center">' + (S.lineUserId ? '點燈明細已傳送到您的 LINE。' : '') + '神明保佑，平安順心。</p>' +
+    (S.lineUserId ? '<button class="btn" style="width:100%" onclick="liff.closeWindow()">關閉</button>' : '');
+}
+
+/* ========= 動作 ========= */
+function getP(id) { return S.people.filter(function (p) { return p.id === id; })[0]; }
+function go(mode) { S.mode = mode; S.err = ''; S.step = mode === 'old' ? 'lookup' : 'info'; render(); }
+function lamp(id, k, d) { var p = getP(id); p.lamps[k] = Math.max(0, Math.min(9, (p.lamps[k] || 0) + d)); render(); }
+function toggle(id, v) { getP(id).sel = v; render(); }
+function addP() { S.people.push(newPerson()); render(); }
+function removeP(id) { S.people = S.people.filter(function (p) { return p.id !== id; }); render(); }
+function setCal(id, c) { var b = getP(id).b; b.cal = c; b.leap = false; if (c === '國曆' && b.d > 31) b.d = ''; if (c === '農曆' && b.d > 30) b.d = ''; render(); }
+function setB(id, el) { var b = getP(id).b, k = el.dataset.k; b[k] = el.type === 'checkbox' ? el.checked : el.value; render(); }
+function phoneOk(p) { return /^0\d{7,9}$/.test(p); }
+
+function validate() {
+  var w = S.who;
+  if (S.step === 'lookup' || S.step === 'info') {
+    if (!w.name) return '請輸入姓名';
+    if (!phoneOk(w.phone)) return '請輸入正確的電話號碼（手機或市話，市話請加區碼）';
+    if (S.step === 'info' && w.mail === 'Yes' && (!w.area || !w.addr)) return '要郵寄感謝狀，請填寫地址';
+    if (w.email && !/^\S+@\S+\.\S+$/.test(w.email)) return 'Email 格式不正確';
+  }
+  if (S.step === 'people') {
+    if (!active().length) return '請至少為一位被祈福人選擇燈別';
+    for (var i = 0; i < S.people.length; i++) {
+      var p = S.people[i];
+      if (p.existing || !lampCount(p)) continue;
+      if (!p.name) return '請填寫被祈福人姓名';
+      var r = bi(p);
+      if (!r.ok) return p.name + '：' + r.err;
+      if (!p.b.hour) return p.name + '：請選擇出生時辰（不知道請選吉時）';
+    }
+  }
+  return '';
+}
+function next() {
+  S.err = validate(); if (S.err) return render();
+  if (S.step === 'lookup') {
+    S.busy = true; render();
+    api('lookup', { name: S.who.name, phone: S.who.phone }).then(function (r) {
+      S.busy = false;
+      if (!r.ok) { S.err = r.msg || '查無資料'; return render(); }
+      S.people = r.people.map(function (x) { var p = newPerson(x.name); p.existing = true; p.sel = false; p.key = x.key; p.zodiac = x.zodiac; return p; });
+      S.step = 'people'; render();
+    }).catch(function () { S.busy = false; S.err = '連線失敗，請稍後再試'; render(); });
+    return;
+  }
+  if (S.step === 'info') { if (!S.people.length) S.people.push(newPerson(S.who.name)); S.step = 'people'; return render(); }
+  if (S.step === 'people') { S.step = 'pay'; return render(); }
+  if (S.step === 'pay') { S.step = 'confirm'; return render(); }
+  if (S.step === 'confirm') return submit();
+}
+function back() {
+  S.err = ''; var f = FLOW[S.mode], i = f.indexOf(S.step);
+  S.step = f[i - 1]; if (S.step === 'start') { S.people = []; S.mode = null; }
+  render();
+}
+function submit() {
+  var data = {
+    mode: S.mode, year: CONFIG.YEAR, who: S.who, pay: S.pay, last5: S.last5, total: total(),
+    people: active().map(function (p) {
+      var o = { name: p.name, existing: p.existing, key: p.key || '', lamps: p.lamps };
+      if (!p.existing) o.birth = bi(p).ragic;
+      return o;
+    })
+  };
+  S.busy = true; render();
+  api('submit', data).then(function (r) {
+    S.busy = false;
+    if (!r.ok) { S.err = r.msg || '送出失敗，請稍後再試'; return render(); }
+    S.result = r; S.step = 'done'; render(); window.scrollTo(0, 0);
+  }).catch(function () { S.busy = false; S.err = '連線失敗，請稍後再試'; render(); });
+}
+document.getElementById('next').onclick = next;
+document.getElementById('back').onclick = back;
+document.getElementById('yearTxt').textContent = CONFIG.YEAR + '・太歲燈 光明燈 財利燈';
+if (!CONFIG.GAS_URL) document.getElementById('testbar').innerHTML = '<div class="test">測試模式：使用假資料，不會寫入 Ragic</div>';
+
+/* ========= LINE ========= */
+function start() { render(); }
+if (CONFIG.LIFF_ID && window.liff) {
+  liff.init({ liffId: CONFIG.LIFF_ID }).then(function () {
+    if (!liff.isLoggedIn()) { liff.login(); return; }
+    return liff.getProfile().then(function (pf) { S.lineUserId = pf.userId; });
+  }).catch(function () {}).then(start);
+} else start();
+</script>
+</body>
+</html>
