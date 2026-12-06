@@ -83,6 +83,10 @@ var CONFIG = {
   LAMPS: ['太歲燈', '光明燈', '財利燈'],
   BANK: { 銀行: '臺灣企銀（050）', 分行: '台南分行（7107）', 帳號: '710-12-109630', 戶名: '台灣包清府閻羅天子弘道會' }
 };
+// 測試用網址參數：?mock=1 假資料（不寫 Ragic、不推播）；?nopush=1 寫入 Ragic 但不推播
+var QS = new URLSearchParams(location.search);
+if (QS.has('mock')) { CONFIG.GAS_URL = ''; CONFIG.LIFF_ID = ''; }
+if (QS.has('nopush')) { CONFIG.LIFF_ID = ''; }
 // 生辰換算（瀏覽器與 node 共用）。依賴 lunar-javascript 的 Solar / Lunar
 var ZODIAC = ['鼠','牛','虎','兔','龍','蛇','馬','羊','猴','雞','狗','豬'];
 var CN_NUM = ['','一','二','三','四','五','六','七','八','九','十','十一','十二'];
@@ -375,6 +379,7 @@ document.getElementById('next').onclick = next;
 document.getElementById('back').onclick = back;
 document.getElementById('yearTxt').textContent = CONFIG.YEAR + '・太歲燈 光明燈 財利燈';
 if (!CONFIG.GAS_URL) document.getElementById('testbar').innerHTML = '<div class="test">測試模式：使用假資料，不會寫入 Ragic</div>';
+else if (QS.has('nopush')) document.getElementById('testbar').innerHTML = '<div class="test">測試模式：會寫入 Ragic，但不會推播 LINE</div>';
 
 /* ========= LINE ========= */
 function start() { render(); }
