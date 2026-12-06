@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>台灣包清府 線上點燈・弘道會</title>
+<title>台灣包清府 線上點燈・閻羅天子弘道會</title>
 <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.7.8/lunar.js"></script>
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 <style>
@@ -266,9 +266,9 @@ function render() {
   if (S.err) h += '<div class="err">' + esc(S.err) + '</div>';
   if (S.step === 'mlookup' && S.notFound) h += '<button class="link2" onclick="toManual()">查不到資料？改用填寫方式申請（由宮內人工核對）</button>';
   document.getElementById('app').innerHTML = h;
-  document.getElementById('hTitle').textContent = isMem() || S.step === 'memStart' ? '台灣包清府 弘道會' : (S.step === 'home' ? '台灣包清府' : '包清府 線上點燈');
+  document.getElementById('hTitle').textContent = isMem() || S.step === 'memStart' ? '台灣包清府閻羅天子弘道會' : (S.step === 'home' ? '台灣包清府' : '包清府 線上點燈');
   document.getElementById('yearTxt').textContent = isMem() || S.step === 'memStart' ? CONFIG.MEMBER_YEAR + '・會員入會／繳年費／復會'
-    : (S.step === 'home' ? '線上點燈・弘道會會員' : CONFIG.YEAR + '・太歲燈 光明燈 財利燈');
+    : (S.step === 'home' ? '線上點燈・閻羅天子弘道會' : CONFIG.YEAR + '・太歲燈 光明燈 財利燈');
   bar();
 }
 function bar() {
@@ -286,7 +286,7 @@ VIEWS = {
   home: function () {
     return '<h2>歡迎</h2><p class="sub">請選擇要辦理的項目。</p>' +
       '<button class="big" onclick="goStep(\'lampStart\')"><b>線上點燈</b><span>' + CONFIG.YEAR + '・太歲燈、光明燈、財利燈，每盞 ' + CONFIG.PRICE + ' 元</span></button>' +
-      '<button class="big alt" onclick="goStep(\'memStart\')"><b>弘道會會員</b><span>申請入會、繳交年費、復會（' + CONFIG.MEMBER_YEAR + '年費 ' + CONFIG.MEMBER_FEE.toLocaleString() + ' 元）</span></button>';
+      '<button class="big alt" onclick="goStep(\'memStart\')"><b>台灣包清府閻羅天子弘道會</b><span>申請入會、繳交年費、復會（' + CONFIG.MEMBER_YEAR + '年費 ' + CONFIG.MEMBER_FEE.toLocaleString() + ' 元）</span></button>';
   },
   lampStart: function () {
     return '<h2>線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' +
@@ -295,7 +295,7 @@ VIEWS = {
       '<button class="link2" onclick="goStep(\'home\')">回首頁</button>';
   },
   memStart: function () {
-    return '<h2>弘道會會員</h2><p class="sub">' + CONFIG.MEMBER_YEAR + '會員年費 ' + money(CONFIG.MEMBER_FEE) + '，無入會費。</p>' +
+    return '<h2>台灣包清府閻羅天子弘道會</h2><p class="sub">' + CONFIG.MEMBER_YEAR + '會員年費 ' + money(CONFIG.MEMBER_FEE) + '，無入會費。</p>' +
       '<button class="big alt" onclick="startFlow(\'memRenew\')"><b>我是會員</b><span>繳交年費，或停會、欠費後復會</span></button>' +
       '<button class="big alt" onclick="startFlow(\'memJoin\')"><b>申請入會</b><span>第一次加入弘道會</span></button>' +
       '<button class="link2" onclick="goStep(\'home\')">回首頁</button>';
