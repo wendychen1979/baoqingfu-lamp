@@ -321,7 +321,7 @@ VIEWS = {
     return '<h2>歡迎</h2><p class="sub">請選擇要辦理的項目。</p>' +
       '<button class="big" onclick="goStep(\'lampStart\')"><b>線上點燈</b><span>' + CONFIG.YEAR + '・太歲燈、光明燈、財利燈，每盞 ' + CONFIG.PRICE + ' 元</span></button>' +
       '<button class="big alt" onclick="goStep(\'memStart\')"><b>台灣包清府閻羅天子弘道會</b><span>申請入會、繳交年費、復會（' + CONFIG.MEMBER_YEAR + '年費 ' + CONFIG.MEMBER_FEE.toLocaleString() + ' 元）</span></button>' +
-      '<button class="big pay" onclick="goReport()"><b>回報匯款</b><span>已匯款？填寫匯款帳號後五碼</span></button>';
+      '<button class="big pay" onclick="goReport()"><b>回報匯款</b><span>已匯款？請在 LINE 留言告知後五碼</span></button>';
   },
   lampStart: function () {
     return '<h2>線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' + taiBox() + hourTable(false) +
@@ -398,7 +398,7 @@ VIEWS = {
   pay: function () {
     return '<h2>付款方式</h2><p class="sub">合計 ' + money(total()) + '</p><div class="card">' +
       '<div class="seg"><button class="' + (S.pay === '現場' ? 'on' : '') + '" onclick="S.pay=\'現場\';render()">現場付款</button><button class="' + (S.pay === '匯款' ? 'on' : '') + '" onclick="S.pay=\'匯款\';render()">匯款</button></div>' +
-      (S.pay === '匯款' ? bankBox() + '<p class="sub" style="margin:10px 0 0">報名完成後再匯款。匯款後請點 LINE 選單的「回報匯款」，填寫匯款帳號後五碼。</p>'
+      (S.pay === '匯款' ? bankBox() + '<p class="sub" style="margin:10px 0 0">報名完成後再匯款。匯款後請在「台灣包清府」LINE 官方帳號留言：報名編號、報名人姓名、匯款帳號後五碼。</p>'
         : '<p class="sub" style="margin:10px 0 0">請至宮內服務處繳費。</p>') + '</div>';
   },
   confirm: function () {
@@ -421,30 +421,15 @@ VIEWS = {
       '<div class="card"><table>' + lr + '<tr><td><b>合計</b></td><td><b>' + money(total()) + '</b></td></tr></table></div>' + updTxt + payTxt;
   },
   report: function () {
-    var R = S.rep || {}, h = '<h2>回報匯款</h2><p class="sub">匯款後請填寫匯款帳號後五碼，宮內核對入帳後即完成。</p>';
-    if (CONFIG.GAS_URL && !S.lineUserId) return h + '<div class="card">請從「台灣包清府」LINE 官方帳號的選單開啟「回報匯款」。</div><button class="link2" onclick="goStep(\'home\')">回首頁</button>';
-    if (R.loading) return h + '<div class="card" style="text-align:center"><span class="spin dark"></span> 查詢中…</div>';
-    if (R.err) return h + '<div class="err">' + esc(R.err) + '</div><button class="link2" onclick="goReport()">重新查詢</button>';
-    var list = R.list || [];
-    if (!list.length) return h + '<div class="card">查不到您用這個 LINE 帳號報名、尚未付款的資料。<br><br>如果是請別人代為報名，或不是用 LINE 報名，請直接在「台灣包清府」官方 LINE 留言：<b>報名人姓名、報名項目、匯款帳號後五碼</b>。</div>' +
+    return '<h2>回報匯款</h2><p class="sub">匯款完成後，請回到「台灣包清府」LINE 官方帳號聊天室留言告知，宮內確認入帳後會開立感謝狀。</p>' +
+      '<div class="card"><b>請留言以下資料</b><ol style="margin:8px 0 0 20px;line-height:1.9"><li>報名編號（報名完成通知裡有）</li><li>報名人姓名</li><li>匯款帳號後五碼</li><li>匯款金額</li></ol></div>' +
+      '<div class="card"><b>匯款帳戶</b>' + bankBox() + '</div>' +
       '<button class="link2" onclick="goStep(\'home\')">回首頁</button>' + closeBtn();
-    h += '<div class="card"><b>匯款帳戶</b>' + bankBox() + '</div>';
-    list.forEach(function (x, i) {
-      var reported = x.stat === '已回報待核對' && x.last5;
-      h += '<div class="card"><div class="person-h"><b>' + esc(x.title) + '</b><span class="tag">' + esc(x.ok ? '已回報' : (reported ? '已回報・待核對' : '未付款')) + '</span></div>' +
-        '<table style="margin:8px 0"><tr><td>報名編號</td><td>' + esc(x.no) + '</td></tr><tr><td>報名人</td><td>' + esc(x.name) + '</td></tr>' +
-        '<tr><td>應付金額</td><td><b>' + money(+x.amount || 0) + '</b></td></tr>' + (reported ? '<tr><td>已回報後五碼</td><td>' + esc(x.last5) + '</td></tr>' : '') + '</table>' +
-        (x.ok ? '<div class="preview">已收到您的回報（後五碼 ' + esc(x.sent) + '），宮內核對入帳後會再與您確認。</div>' :
-          '<label>' + (reported ? '要修改後五碼請重新填寫' : '匯款帳號後五碼') + '</label><input type="tel" inputmode="numeric" maxlength="5" value="' + esc(x.input || '') + '" oninput="S.rep.list[' + i + '].input=digits(this.value)">' +
-          '<button class="btn" style="width:100%;margin-top:10px"' + (x.busy ? ' disabled' : '') + ' onclick="sendReport(' + i + ')">' + (x.busy ? '<span class="spin"></span>送出中' : '送出回報') + '</button>' +
-          (x.err ? '<div class="err">' + esc(x.err) + '</div>' : '')) + '</div>';
-    });
-    return h + '<button class="link2" onclick="goStep(\'home\')">回首頁</button>' + closeBtn();
   },
   done: function () {
     var r = S.result;
     return '<div class="done"><h2>' + (isMem() ? '申請完成' : '點燈登記完成') + '</h2><p class="sub">您的報名編號</p><div class="no">' + esc(r.lampNo) + '</div><p class="sub">合計 ' + money(r.total) + '</p></div>' +
-      (S.pay === '匯款' ? '<div class="card"><b>請匯款至以下帳戶</b>' + bankBox() + '<p class="sub" style="margin:10px 0 0">匯款後請點 LINE 選單的「回報匯款」，填寫匯款帳號後五碼。</p></div>'
+      (S.pay === '匯款' ? '<div class="card"><b>請匯款至以下帳戶</b>' + bankBox() + '<p class="sub" style="margin:10px 0 0">匯款後請在「台灣包清府」LINE 官方帳號留言：報名編號、報名人姓名、匯款帳號後五碼。</p></div>'
         : '<div class="card">請至宮內服務處繳費，並告知報名編號。</div>') +
       '<p class="sub" style="text-align:center">' + (S.lineUserId ? '明細已傳送到您的 LINE。' : '') + '神明保佑，平安順心。</p>' +
       '<button class="link2" onclick="restart()">回首頁</button>' +
@@ -507,23 +492,7 @@ function goStep(st) { S.err = ''; S.notFound = false; S.step = st; if (st === 'h
 function startFlow(f) { S.flow = f; S.err = ''; S.notFound = false; S.step = FLOWS[f][2]; render(); window.scrollTo(0, 0); }
 function toManual() { S.flow = 'memManual'; S.err = ''; S.notFound = false; S.step = 'mmanual'; render(); }
 function closeBtn() { return (S.lineUserId && window.liff && CONFIG.LIFF_ID) ? '<button class="btn" style="width:100%;margin-top:10px" onclick="liff.closeWindow()">關閉</button>' : ''; }
-function goReport() {
-  S.flow = null; S.err = ''; S.step = 'report'; S.rep = { loading: true }; render(); window.scrollTo(0, 0);
-  if (CONFIG.GAS_URL && !S.lineUserId) { S.rep = {}; return render(); }
-  api('payList', {}).then(function (r) {
-    S.rep = r.ok ? { list: r.list || [] } : { err: r.msg || '查詢失敗，請稍後再試' }; render();
-  }).catch(function () { S.rep = { err: '連線失敗，請稍後再試' }; render(); });
-}
-function sendReport(i) {
-  var x = S.rep.list[i]; x.err = '';
-  if (!/^\d{5}$/.test(x.input || '')) { x.err = '請輸入 5 位數字'; return render(); }
-  x.busy = true; render();
-  api('payReport', { kind: x.kind, no: x.no, last5: x.input }).then(function (r) {
-    x.busy = false;
-    if (!r.ok) x.err = r.msg || '送出失敗，請稍後再試'; else { x.ok = true; x.sent = x.input; }
-    render();
-  }).catch(function () { x.busy = false; x.err = '連線失敗，請稍後再試'; render(); });
-}
+function goReport() { S.flow = null; S.err = ''; S.step = 'report'; render(); window.scrollTo(0, 0); }
 function restart() { location.href = location.pathname + location.search; }
 function lamp(id, k, d) { var p = getP(id); p.lamps[k] = Math.max(0, Math.min(9, (p.lamps[k] || 0) + d)); render(); }
 function toggle(id, v) { getP(id).sel = v; render(); }
