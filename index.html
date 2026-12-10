@@ -222,11 +222,17 @@ function digits(s) { return String(s || '').replace(/\D/g, ''); }
 /* ========= 後端 ========= */
 function api(action, data) {
   if (!CONFIG.GAS_URL) return mockApi(action, data);
-  return fetch(CONFIG.GAS_URL, {
-    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: action, data: data, lineUserId: S.lineUserId,
-      accessToken: (CONFIG.LIFF_ID && window.liff && liff.getAccessToken) ? (liff.getAccessToken() || '') : '' })
-  }).then(function (r) { return r.json(); });
+  var body = JSON.stringify({ action: action, data: data, lineUserId: S.lineUserId,
+    accessToken: (CONFIG.LIFF_ID && window.liff && liff.getAccessToken) ? (liff.getAccessToken() || '') : '' });
+  var tries = 0;
+  function once() {   // 每次最多等 12 秒，沒回應就自動重試（最多 3 次）；送出報名有 reqId 防重複
+    var ctl = window.AbortController ? new AbortController() : null;
+    var tm = setTimeout(function () { if (ctl) ctl.abort(); }, 12000);
+    return fetch(CONFIG.GAS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: body, signal: ctl ? ctl.signal : undefined })
+      .then(function (r) { clearTimeout(tm); return r.json(); })
+      .catch(function (e) { clearTimeout(tm); if (++tries < 3) return once(); throw e; });
+  }
+  return once();
 }
 function mockApi(action, data) {
   return new Promise(function (res) {
