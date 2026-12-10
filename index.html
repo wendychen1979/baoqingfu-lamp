@@ -70,6 +70,23 @@ td:last-child{text-align:right;white-space:nowrap}
 .big.alt b{color:#8a5d14}
 .link2{display:block;width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--red);font:inherit;font-size:15px;cursor:pointer}
 input[type=date]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.info{background:linear-gradient(135deg,#9e1616,#7d1010);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.info h3{font-size:16px;color:#f6d77f;margin-bottom:8px;letter-spacing:1px}
+.info .r{display:flex;align-items:center;gap:6px;margin:6px 0;font-size:15px}
+.info .z{display:inline-block;min-width:30px;text-align:center;background:#fff8e6;color:#9e1616;font-weight:700;border-radius:8px;padding:2px 8px}
+.info .z.y{background:#f6d77f;color:#7d1010}
+.info .s{font-size:13px;color:#fbe3c0;margin-top:6px}
+.dl{display:inline-block;background:#f6d77f;color:#7d1010;font-weight:700;font-size:14px;border-radius:20px;padding:4px 12px;margin-top:8px}
+details.ht{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0 12px;font-size:14px}
+details.ht summary{cursor:pointer;color:var(--red);font-weight:600}
+.htab{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:8px}
+.htab div{display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding:3px 0}
+.htab b{color:var(--red)}
+.tag.tai{background:#9e1616;color:#fff}
+.ann{background:#fff8e6;border:2px solid #e9c46a;border-radius:14px;padding:14px 16px;margin-bottom:12px}
+.ann h3{font-size:16px;color:#8a5d14;margin-bottom:6px}
+.ann p{font-size:15px;line-height:1.7}
+.ann b{color:#9e1616}
 </style>
 </head>
 <body>
@@ -88,6 +105,9 @@ var CONFIG = {
   LAMPS: ['太歲燈', '光明燈', '財利燈'],
   MEMBER_YEAR: '116年',
   MEMBER_FEE: 1200,
+  DEADLINE: '116年2月15日',                       // 點燈報名截止
+  TAI_SUI: { 正沖: ['羊'], 偏沖: ['鼠', '牛', '狗'] },  // 116年犯太歲生肖
+  MEMBER_GIFT: '凡繳交 116 年度會員費 NT$1,200 元，於 116 年財神聖誕時，即可獲贈「財神旺財運」一枚！',
   BANK: { 銀行: '臺灣企銀（050）', 分行: '台南分行（7107）', 帳號: '710-12-109630', 戶名: '台灣包清府閻羅天子弘道會' }
 };
 // 測試用網址參數：?mock=1 假資料（不寫 Ragic、不推播）；?nopush=1 寫入 Ragic 但不推播
@@ -213,7 +233,7 @@ function mockApi(action, data) {
       if (action === 'lookup') {
         if (ok) res({ ok: true, believer: { name: '王小明' }, contact: contact, people: [
             { key: 'BAO-00999-王小明', name: '王小明', zodiac: '龍' },
-            { key: 'BAO-00999-王大華', name: '王大華', zodiac: '兔' },
+            { key: 'BAO-00999-王大華', name: '王大華', zodiac: '牛' },
             { key: 'BAO-00999-王小美', name: '王小美', zodiac: '豬' }] });
         else res({ ok: false, msg: '查無資料，請確認姓名與電話是否與上次點燈時相同。' });
       } else if (action === 'memberLookup') {
@@ -289,13 +309,14 @@ VIEWS = {
       '<button class="big alt" onclick="goStep(\'memStart\')"><b>台灣包清府閻羅天子弘道會</b><span>申請入會、繳交年費、復會（' + CONFIG.MEMBER_YEAR + '年費 ' + CONFIG.MEMBER_FEE.toLocaleString() + ' 元）</span></button>';
   },
   lampStart: function () {
-    return '<h2>線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' +
+    return '<h2>線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' + taiBox() + hourTable(false) +
       '<button class="big" onclick="startFlow(\'lampOld\')"><b>我點過燈</b><span>輸入姓名、電話，直接選擇以前的被祈福人</span></button>' +
       '<button class="big" onclick="startFlow(\'lampNew\')"><b>第一次點燈</b><span>填寫聯絡資料與被祈福人生辰</span></button>' +
       '<button class="link2" onclick="goStep(\'home\')">回首頁</button>';
   },
   memStart: function () {
     return '<h2>台灣包清府閻羅天子弘道會</h2><p class="sub">' + CONFIG.MEMBER_YEAR + '會員年費 ' + money(CONFIG.MEMBER_FEE) + '，無入會費。</p>' +
+      '<div class="ann"><h3>📣 會員繳費優惠公告</h3><p>' + CONFIG.MEMBER_GIFT.replace('NT$1,200 元', '<b>NT$1,200 元</b>').replace('「財神旺財運」一枚', '<b>「財神旺財運」一枚</b>') + '</p><p style="font-size:13px;color:var(--mute);margin-top:4px">感謝各位會員的支持與愛護，讓我們一起迎財神、添福氣、旺財運！</p></div>' +
       '<button class="big alt" onclick="startFlow(\'memRenew\')"><b>我是會員</b><span>繳交年費，或停會、欠費後復會</span></button>' +
       '<button class="big alt" onclick="startFlow(\'memJoin\')"><b>申請入會</b><span>第一次加入弘道會</span></button>' +
       '<button class="link2" onclick="goStep(\'home\')">回首頁</button>';
@@ -351,7 +372,7 @@ VIEWS = {
     var h = '<h2>選擇被祈福人與燈別</h2><p class="sub">' + (S.flow === 'lampOld' ? '勾選今年要點燈的人，再選燈別數量。' : '填寫每位被祈福人的生辰，再選燈別數量。') + '</p>';
     S.people.forEach(function (p) {
       if (p.existing) {
-        h += '<div class="card' + (p.sel ? ' sel' : '') + '"><div class="person-h"><label class="chk" style="margin:0"><input type="checkbox"' + (p.sel ? ' checked' : '') + ' onchange="toggle(' + p.id + ',this.checked)"><b>' + esc(p.name) + '</b><span class="tag">生肖' + esc(p.zodiac) + '</span></label></div>' + lampRows(p) + '</div>';
+        h += '<div class="card' + (p.sel ? ' sel' : '') + '"><div class="person-h"><label class="chk" style="margin:0"><input type="checkbox"' + (p.sel ? ' checked' : '') + ' onchange="toggle(' + p.id + ',this.checked)"><b>' + esc(p.name) + '</b><span class="tag">生肖' + esc(p.zodiac) + '</span>' + taiTag(p.zodiac) + '</label></div>' + lampRows(p) + '</div>';
       } else {
         h += '<div class="card sel"><div class="person-h"><b>新被祈福人</b><button class="link" onclick="removeP(' + p.id + ')">移除</button></div>' +
           '<label>被祈福人姓名</label><input type="text" value="' + esc(p.name) + '" oninput="getP(' + p.id + ').name=this.value.trim()">' + birthForm(p) + lampRows(p) + '</div>';
@@ -415,9 +436,33 @@ function birthForm(p) {
   if (!b.yearOnly) h += '<div class="row" style="margin-top:8px"><select data-k="m" ' + f + '>' + opts(ms, b.m, '月') + '</select><select data-k="d" ' + f + '>' + opts(ds, b.d, '日') + '</select></div>' +
     (b.cal === '農曆' ? '<label class="chk"><input type="checkbox" data-k="leap" ' + f + (b.leap ? ' checked' : '') + '>閏月</label>' : '');
   h += '<label class="chk"><input type="checkbox" data-k="yearOnly" ' + f + (b.yearOnly ? ' checked' : '') + '>只知道出生年（月日以吉月吉日登記）</label>' +
-    '<label>出生時辰</label><select data-k="hour" ' + f + '>' + opts(HOURS.map(function (x) { return { v: x, t: x === '吉時' ? '吉時（不知道時辰）' : x }; }), b.hour, '請選擇') + '</select>';
-  if (b.y) { var r = bi(p); h += '<div class="preview' + (r.ok ? '' : ' bad') + '">' + esc(r.ok ? r.text : r.err) + '</div>'; }
+    '<label>出生時辰</label><select data-k="hour" ' + f + '>' + opts(HOURS.map(function (x) { return { v: x, t: x === '吉時' ? '吉時（不知道時辰）' : x }; }), b.hour, '請選擇') + '</select>' + hourTable(false);
+  if (b.y) { var r = bi(p); h += '<div class="preview' + (r.ok ? '' : ' bad') + '">' + esc(r.ok ? r.text : r.err) + (r.ok && taiKind(r.zodiac) ? '<br><b style="color:var(--red)">今年' + taiKind(r.zodiac) + '，可點太歲燈祈福</b>' : '') + '</div>'; }
   return h;
+}
+
+/* ========= 犯太歲／時辰 ========= */
+function taiKind(z) {
+  if (!z) return '';
+  if (CONFIG.TAI_SUI.正沖.indexOf(z) >= 0) return '正沖太歲';
+  if (CONFIG.TAI_SUI.偏沖.indexOf(z) >= 0) return '偏沖太歲';
+  return '';
+}
+function taiTag(z) { var k = taiKind(z); return k ? '<span class="tag tai">' + k + '</span>' : ''; }
+function taiBox() {
+  var zs = function (a, y) { return a.map(function (z) { return '<span class="z' + (y ? ' y' : '') + '">' + z + '</span>'; }).join(''); };
+  return '<div class="info"><h3>' + CONFIG.MEMBER_YEAR + '犯太歲生肖</h3>' +
+    '<div class="r">正沖：' + zs(CONFIG.TAI_SUI.正沖) + '</div><div class="r">偏沖：' + zs(CONFIG.TAI_SUI.偏沖, 1) + '</div>' +
+    '<div class="s">犯太歲的朋友可安太歲祈福，祈求新的一年平安順遂、諸事吉祥。</div>' +
+    '<div class="dl">點燈報名截止：' + CONFIG.DEADLINE + '</div></div>';
+}
+function hourTable(open) {
+  return '<details class="ht"' + (open ? ' open' : '') + '><summary>出生時辰對照表</summary><div class="htab">' +
+    HOURS.filter(function (x) { return x !== '吉時'; }).map(function (x) {
+      var a = x.split('：'), t = a[1].replace(/點到/, ':00–').replace(/點$/, ':00');
+      t = t.split('–').map(function (v) { return ('0' + v).slice(-5); }).join('–');
+      return '<div><b>' + a[0] + '</b><span>' + t + '</span></div>';
+    }).join('') + '</div></details>';
 }
 
 /* ========= 動作 ========= */
@@ -534,7 +579,8 @@ else if (QS.has('nopush')) document.getElementById('testbar').innerHTML = '<div 
 
 /* ========= LINE ========= */
 function start() {
-  var go = QS.get('go');                     // ?go=lamp 或 ?go=member 可直接進入
+  var q = new URLSearchParams(location.search), go = q.get('go');   // ?go=lamp 或 ?go=member 可直接進入
+  if (!go && q.get('liff.state')) go = new URLSearchParams((q.get('liff.state').split('?')[1]) || '').get('go');
   if (go === 'lamp') S.step = 'lampStart'; else if (go === 'member') S.step = 'memStart';
   render();
 }
