@@ -68,6 +68,8 @@ td:last-child{text-align:right;white-space:nowrap}
 .notice{font-size:13px;color:var(--mute);background:#faf7f0;border:1px solid var(--line);border-radius:8px;padding:10px;max-height:180px;overflow:auto;line-height:1.6;margin-top:8px}
 .cur{font-size:14px;background:#faf7f0;border-radius:8px;padding:10px;margin:6px 0 4px;line-height:1.7}
 .big.alt b{color:#8a5d14}
+.big.pay b{color:#2f6b3a}
+.spin.dark{border-color:var(--red);border-right-color:transparent}
 .link2{display:block;width:100%;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--red);font:inherit;font-size:15px;cursor:pointer}
 input[type=date]{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
 .info{background:linear-gradient(135deg,#9e1616,#7d1010);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px}
@@ -193,7 +195,7 @@ var S = {
   who: { name: '', phone: '', zip: '', area: '', addr: '', mail: 'No', email: '', gender: '', birth: '', idno: '', kind: '繳年費' },
   upd: { on: false, phone: '', zip: '', area: '', addr: '' },
   contact: null, member: null, consent: false,
-  people: [], pay: '現場', last5: '', lineUserId: '', result: null
+  people: [], pay: '現場', last5: '', lineUserId: '', result: null, rep: null
 };
 var FLOWS = {
   lampOld:   ['home', 'lampStart', 'lookup', 'contact', 'people', 'pay', 'confirm'],
@@ -222,7 +224,8 @@ function api(action, data) {
   if (!CONFIG.GAS_URL) return mockApi(action, data);
   return fetch(CONFIG.GAS_URL, {
     method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: action, data: data, lineUserId: S.lineUserId })
+    body: JSON.stringify({ action: action, data: data, lineUserId: S.lineUserId,
+      accessToken: (CONFIG.LIFF_ID && window.liff && liff.getAccessToken) ? (liff.getAccessToken() || '') : '' })
   }).then(function (r) { return r.json(); });
 }
 function mockApi(action, data) {
@@ -239,7 +242,12 @@ function mockApi(action, data) {
       } else if (action === 'memberLookup') {
         if (ok) res({ ok: true, member: { name: '王小明', status: '欠費', kind: '復會' }, contact: contact });
         else res({ ok: false, notFound: true, msg: '查無會員資料。' });
-      } else res({ ok: true, lampNo: action === 'memberSubmit' ? 'M-T01' : 'T-00001', total: total() });
+      } else if (action === 'payList') {
+        res({ ok: true, list: [
+          { kind: 'lamp', no: '00012', title: '點燈 丁未年116', name: '王小明', amount: 2500, stat: '未付款', last5: '' },
+          { kind: 'member', no: '00003', title: '弘道會 繳年費 116年', name: '王小明', amount: 1200, stat: '已回報待核對', last5: '12345' }] });
+      } else if (action === 'payReport') res({ ok: true });
+      else res({ ok: true, lampNo: action === 'memberSubmit' ? 'M-T01' : 'T-00001', total: total() });
     }, 600);
   });
 }
@@ -286,14 +294,14 @@ function render() {
   if (S.err) h += '<div class="err">' + esc(S.err) + '</div>';
   if (S.step === 'mlookup' && S.notFound) h += '<button class="link2" onclick="toManual()">查不到資料？改用填寫方式申請（由宮內人工核對）</button>';
   document.getElementById('app').innerHTML = h;
-  document.getElementById('hTitle').textContent = isMem() || S.step === 'memStart' ? '台灣包清府閻羅天子弘道會' : (S.step === 'home' ? '台灣包清府' : '包清府 線上點燈');
+  document.getElementById('hTitle').textContent = isMem() || S.step === 'memStart' ? '台灣包清府閻羅天子弘道會' : (S.step === 'home' || S.step === 'report' ? '台灣包清府' : '包清府 線上點燈');
   document.getElementById('yearTxt').textContent = isMem() || S.step === 'memStart' ? CONFIG.MEMBER_YEAR + '・會員入會／繳年費／復會'
-    : (S.step === 'home' ? '線上點燈・閻羅天子弘道會' : CONFIG.YEAR + '・太歲燈 光明燈 財利燈');
+    : (S.step === 'home' ? '線上點燈・閻羅天子弘道會' : S.step === 'report' ? '回報匯款' : CONFIG.YEAR + '・太歲燈 光明燈 財利燈');
   bar();
 }
 function bar() {
   var b = document.getElementById('bar'), next = document.getElementById('next');
-  if (['home', 'lampStart', 'memStart', 'done'].indexOf(S.step) >= 0) { b.style.display = 'none'; return; }
+  if (['home', 'lampStart', 'memStart', 'done', 'report'].indexOf(S.step) >= 0) { b.style.display = 'none'; return; }
   b.style.display = '';
   var showTot = isMem() ? ['pay', 'confirm'].indexOf(S.step) >= 0 : ['people', 'pay', 'confirm'].indexOf(S.step) >= 0;
   var n = active().reduce(function (s, p) { return s + lampCount(p); }, 0);
@@ -306,7 +314,8 @@ VIEWS = {
   home: function () {
     return '<h2>歡迎</h2><p class="sub">請選擇要辦理的項目。</p>' +
       '<button class="big" onclick="goStep(\'lampStart\')"><b>線上點燈</b><span>' + CONFIG.YEAR + '・太歲燈、光明燈、財利燈，每盞 ' + CONFIG.PRICE + ' 元</span></button>' +
-      '<button class="big alt" onclick="goStep(\'memStart\')"><b>台灣包清府閻羅天子弘道會</b><span>申請入會、繳交年費、復會（' + CONFIG.MEMBER_YEAR + '年費 ' + CONFIG.MEMBER_FEE.toLocaleString() + ' 元）</span></button>';
+      '<button class="big alt" onclick="goStep(\'memStart\')"><b>台灣包清府閻羅天子弘道會</b><span>申請入會、繳交年費、復會（' + CONFIG.MEMBER_YEAR + '年費 ' + CONFIG.MEMBER_FEE.toLocaleString() + ' 元）</span></button>' +
+      '<button class="big pay" onclick="goReport()"><b>回報匯款</b><span>已匯款？填寫匯款帳號後五碼</span></button>';
   },
   lampStart: function () {
     return '<h2>線上點燈</h2><p class="sub">每盞 ' + CONFIG.PRICE + ' 元，可選太歲燈、光明燈、財利燈。</p>' + taiBox() + hourTable(false) +
@@ -383,11 +392,11 @@ VIEWS = {
   pay: function () {
     return '<h2>付款方式</h2><p class="sub">合計 ' + money(total()) + '</p><div class="card">' +
       '<div class="seg"><button class="' + (S.pay === '現場' ? 'on' : '') + '" onclick="S.pay=\'現場\';render()">現場付款</button><button class="' + (S.pay === '匯款' ? 'on' : '') + '" onclick="S.pay=\'匯款\';render()">匯款</button></div>' +
-      (S.pay === '匯款' ? bankBox() + inp('匯款帳號後五碼（匯款後填寫，可之後再補）', 'last5', { type: 'tel', num: 1, max: 5 })
+      (S.pay === '匯款' ? bankBox() + '<p class="sub" style="margin:10px 0 0">報名完成後再匯款。匯款後請點 LINE 選單的「回報匯款」，填寫匯款帳號後五碼。</p>'
         : '<p class="sub" style="margin:10px 0 0">請至宮內服務處繳費。</p>') + '</div>';
   },
   confirm: function () {
-    var payTxt = '<div class="card">付款方式：<b>' + (S.pay === '匯款' ? '匯款' + (S.last5 ? '（後五碼 ' + esc(S.last5) + '）' : '') : '現場付款') + '</b></div>';
+    var payTxt = '<div class="card">付款方式：<b>' + (S.pay === '匯款' ? '匯款' : '現場付款') + '</b></div>';
     var updTxt = (S.upd.on && (S.upd.phone || S.upd.addr)) ? '<div class="card">更新聯絡資料：' + esc([S.upd.phone, [S.upd.zip, S.upd.area, S.upd.addr].filter(Boolean).join(' ')].filter(Boolean).join('、')) + '</div>' : '';
     if (isMem()) {
       var kind = S.flow === 'memJoin' ? '入會' : S.flow === 'memManual' ? S.who.kind : (S.member && S.member.kind);
@@ -405,10 +414,31 @@ VIEWS = {
     return '<h2>確認點燈內容</h2><p class="sub">' + CONFIG.YEAR + '・點燈人 ' + esc(S.who.name) + '</p>' +
       '<div class="card"><table>' + lr + '<tr><td><b>合計</b></td><td><b>' + money(total()) + '</b></td></tr></table></div>' + updTxt + payTxt;
   },
+  report: function () {
+    var R = S.rep || {}, h = '<h2>回報匯款</h2><p class="sub">匯款後請填寫匯款帳號後五碼，宮內核對入帳後即完成。</p>';
+    if (CONFIG.GAS_URL && !S.lineUserId) return h + '<div class="card">請從「台灣包清府」LINE 官方帳號的選單開啟「回報匯款」。</div><button class="link2" onclick="goStep(\'home\')">回首頁</button>';
+    if (R.loading) return h + '<div class="card" style="text-align:center"><span class="spin dark"></span> 查詢中…</div>';
+    if (R.err) return h + '<div class="err">' + esc(R.err) + '</div><button class="link2" onclick="goReport()">重新查詢</button>';
+    var list = R.list || [];
+    if (!list.length) return h + '<div class="card">查不到您用這個 LINE 帳號報名、尚未付款的資料。<br><br>如果是請別人代為報名，或不是用 LINE 報名，請直接在「台灣包清府」官方 LINE 留言：<b>報名人姓名、報名項目、匯款帳號後五碼</b>。</div>' +
+      '<button class="link2" onclick="goStep(\'home\')">回首頁</button>' + closeBtn();
+    h += '<div class="card"><b>匯款帳戶</b>' + bankBox() + '</div>';
+    list.forEach(function (x, i) {
+      var reported = x.stat === '已回報待核對' && x.last5;
+      h += '<div class="card"><div class="person-h"><b>' + esc(x.title) + '</b><span class="tag">' + esc(x.ok ? '已回報' : (reported ? '已回報・待核對' : '未付款')) + '</span></div>' +
+        '<table style="margin:8px 0"><tr><td>報名編號</td><td>' + esc(x.no) + '</td></tr><tr><td>報名人</td><td>' + esc(x.name) + '</td></tr>' +
+        '<tr><td>應付金額</td><td><b>' + money(+x.amount || 0) + '</b></td></tr>' + (reported ? '<tr><td>已回報後五碼</td><td>' + esc(x.last5) + '</td></tr>' : '') + '</table>' +
+        (x.ok ? '<div class="preview">已收到您的回報（後五碼 ' + esc(x.sent) + '），宮內核對入帳後會再與您確認。</div>' :
+          '<label>' + (reported ? '要修改後五碼請重新填寫' : '匯款帳號後五碼') + '</label><input type="tel" inputmode="numeric" maxlength="5" value="' + esc(x.input || '') + '" oninput="S.rep.list[' + i + '].input=digits(this.value)">' +
+          '<button class="btn" style="width:100%;margin-top:10px"' + (x.busy ? ' disabled' : '') + ' onclick="sendReport(' + i + ')">' + (x.busy ? '<span class="spin"></span>送出中' : '送出回報') + '</button>' +
+          (x.err ? '<div class="err">' + esc(x.err) + '</div>' : '')) + '</div>';
+    });
+    return h + '<button class="link2" onclick="goStep(\'home\')">回首頁</button>' + closeBtn();
+  },
   done: function () {
     var r = S.result;
     return '<div class="done"><h2>' + (isMem() ? '申請完成' : '點燈登記完成') + '</h2><p class="sub">您的報名編號</p><div class="no">' + esc(r.lampNo) + '</div><p class="sub">合計 ' + money(r.total) + '</p></div>' +
-      (S.pay === '匯款' ? '<div class="card"><b>請匯款至以下帳戶</b>' + bankBox() + '</div>'
+      (S.pay === '匯款' ? '<div class="card"><b>請匯款至以下帳戶</b>' + bankBox() + '<p class="sub" style="margin:10px 0 0">匯款後請點 LINE 選單的「回報匯款」，填寫匯款帳號後五碼。</p></div>'
         : '<div class="card">請至宮內服務處繳費，並告知報名編號。</div>') +
       '<p class="sub" style="text-align:center">' + (S.lineUserId ? '明細已傳送到您的 LINE。' : '') + '神明保佑，平安順心。</p>' +
       '<button class="link2" onclick="restart()">回首頁</button>' +
@@ -470,6 +500,24 @@ function getP(id) { return S.people.filter(function (p) { return p.id === id; })
 function goStep(st) { S.err = ''; S.notFound = false; S.step = st; if (st === 'home' || st === 'lampStart' || st === 'memStart') S.flow = null; render(); window.scrollTo(0, 0); }
 function startFlow(f) { S.flow = f; S.err = ''; S.notFound = false; S.step = FLOWS[f][2]; render(); window.scrollTo(0, 0); }
 function toManual() { S.flow = 'memManual'; S.err = ''; S.notFound = false; S.step = 'mmanual'; render(); }
+function closeBtn() { return (S.lineUserId && window.liff && CONFIG.LIFF_ID) ? '<button class="btn" style="width:100%;margin-top:10px" onclick="liff.closeWindow()">關閉</button>' : ''; }
+function goReport() {
+  S.flow = null; S.err = ''; S.step = 'report'; S.rep = { loading: true }; render(); window.scrollTo(0, 0);
+  if (CONFIG.GAS_URL && !S.lineUserId) { S.rep = {}; return render(); }
+  api('payList', {}).then(function (r) {
+    S.rep = r.ok ? { list: r.list || [] } : { err: r.msg || '查詢失敗，請稍後再試' }; render();
+  }).catch(function () { S.rep = { err: '連線失敗，請稍後再試' }; render(); });
+}
+function sendReport(i) {
+  var x = S.rep.list[i]; x.err = '';
+  if (!/^\d{5}$/.test(x.input || '')) { x.err = '請輸入 5 位數字'; return render(); }
+  x.busy = true; render();
+  api('payReport', { kind: x.kind, no: x.no, last5: x.input }).then(function (r) {
+    x.busy = false;
+    if (!r.ok) x.err = r.msg || '送出失敗，請稍後再試'; else { x.ok = true; x.sent = x.input; }
+    render();
+  }).catch(function () { x.busy = false; x.err = '連線失敗，請稍後再試'; render(); });
+}
 function restart() { location.href = location.pathname + location.search; }
 function lamp(id, k, d) { var p = getP(id); p.lamps[k] = Math.max(0, Math.min(9, (p.lamps[k] || 0) + d)); render(); }
 function toggle(id, v) { getP(id).sel = v; render(); }
@@ -581,6 +629,7 @@ else if (QS.has('nopush')) document.getElementById('testbar').innerHTML = '<div 
 function start() {
   var q = new URLSearchParams(location.search), go = q.get('go');   // ?go=lamp 或 ?go=member 可直接進入
   if (!go && q.get('liff.state')) go = new URLSearchParams((q.get('liff.state').split('?')[1]) || '').get('go');
+  if (go === 'pay') return goReport();
   if (go === 'lamp') S.step = 'lampStart'; else if (go === 'member') S.step = 'memStart';
   render();
 }
